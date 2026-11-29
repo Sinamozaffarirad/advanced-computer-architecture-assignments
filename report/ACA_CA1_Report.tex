@@ -39,7 +39,7 @@
 \textit{To be completed with the Part 1 implementation and verification results.}
 
 \section*{Part 2. Five-stage pipelined implementation}
-We used the Part 1 instruction encodings and reused its controller, register file, immediate extender, and ALU. The new top-level module, \texttt{mips\_pipeline}, has the same four ports as the single-cycle core. The stages follow the datapath and controller in Lecture 003 (slides 17--19). Lecture 005 (slide 67) shows the same stage boundaries in the datapath used to introduce precise exceptions.
+We used the Part 1 instruction encodings and reused its controller, register file, immediate extender, and ALU. The new top-level module, \texttt{mips\_pipeline}, has the same four ports as the single-cycle core. The stages follow the datapath and controller in Lecture 003 (slides 17--19).
 
 \subsection*{Step 1. Instruction fetch and decode}
 We first connected the PC to instruction memory and saved the fetched instruction and its $PC+4$ in IF/ID. In ID, the controller decodes that instruction while the register file reads its two operands. The immediate extender and operand multiplexers prepare the two ALU inputs. The second register value also travels separately, since a store uses the immediate for the address calculation and the register value for the data.
