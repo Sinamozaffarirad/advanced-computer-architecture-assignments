@@ -1,0 +1,93 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[hmargin=22mm,vmargin=18mm]{geometry}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tabularx}
+\definecolor{phaseblue}{RGB}{13,46,99}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\graphicspath{{./}{report/}}
+
+\begin{document}
+\noindent
+\begin{minipage}[c]{0.13\textwidth}
+  \includegraphics[width=\linewidth]{university_logo.png}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.70\textwidth}
+  \centering
+  {\large\bfseries University of Tehran}\\[2pt]
+  {\bfseries Department of Electrical and Computer Engineering}\\[2pt]
+  {\bfseries Course: Advanced Computer Architecture}\\[2pt]
+  {\itshape Instructor: Dr. Saeed Safari}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.14\textwidth}
+  \includegraphics[width=\linewidth]{department_logo.png}
+\end{minipage}
+
+\vspace{3pt}
+{\color{phaseblue}\hrule height 1pt}
+\begin{center}
+  {\Large\bfseries\color{phaseblue} Computer Assignment 1}\\[4pt]
+  {\large\itshape Single-Cycle and Five-Stage Pipelined MIPS}
+\end{center}
+\begin{tabularx}{\linewidth}{@{}XX@{}}
+  \textbf{Sina Mozaffari Rad} & \textbf{Fazel Fallah} \\
+  Student ID: 810105218 & Student ID: 810105191
+\end{tabularx}
+
+\section*{Part 1. Instruction implementation and verification}
+\textit{To be completed with the Part 1 implementation and verification results.}
+
+\section*{Part 2. Five-stage pipelined implementation}
+We used the Part 1 instruction encodings and reused its controller, register file, immediate extender, and ALU. The new top-level module, \texttt{mips\_pipeline}, has the same four ports as the single-cycle core. The stages follow the datapath and controller in Lecture 003 (slides 17--19). Lecture 005 (slide 67) shows the same stage boundaries in the datapath used to introduce precise exceptions.
+
+\subsection*{Step 1. Instruction fetch and decode}
+We first connected the PC to instruction memory and saved the fetched instruction and its $PC+4$ in IF/ID. In ID, the controller decodes that instruction while the register file reads its two operands. The immediate extender and operand multiplexers prepare the two ALU inputs. The second register value also travels separately, since a store uses the immediate for the address calculation and the register value for the data.
+
+\subsection*{Step 2. Execution, memory, and writeback}
+In EX, the ALU executes the operation and the destination multiplexer chooses \texttt{rt}, \texttt{rd}, or register 31. In MEM, the ALU result serves as the address for a load or store. The writeback multiplexer chooses the ALU result, the loaded word, or the instruction's $PC+4$ for \texttt{jal}. The register file commits that value on the rising edge in WB.
+
+\medskip
+{\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\hline
+\textbf{Register} & \textbf{Information carried to the next stage} \\
+\hline
+IF/ID & Valid bit, instruction word, and $PC+4$. \\
+ID/EX & Valid bit, $PC+4$, ALU operands, store value, extended immediate, jump index, destination fields, and EX/MEM/WB controls. \\
+EX/MEM & Valid bit, ALU result or address, store value, link address, destination index, and MEM/WB controls. \\
+MEM/WB & Valid bit, selected writeback value, destination index, and register-write enable. \\
+\hline
+\end{tabularx}}
+
+\newpage
+\subsection*{Control hazards}
+We used the EX-stage decision shown in Lecture 003 (slides 96--103). The ALU zero flag supplies the comparison for \texttt{beq} and \texttt{bne}. The target of a taken branch is $PC+4+(\mathrm{signext}(\mathrm{imm})\ll2)$, using the branch's own saved $PC+4$. For \texttt{j} and \texttt{jal}, EX combines the upper four bits of $PC+4$ with the instruction's jump index and two zero bits. For \texttt{jr}, it uses the saved source register value.
+
+On a redirect, the target is loaded into the PC and the younger IF/ID and ID/EX entries are marked invalid. The redirecting instruction advances to MEM so that \texttt{jal} can still write its link. Invalid entries cannot redirect execution, write memory, or write a register. This gives the same architectural control flow as the single-cycle core.
+
+\subsection*{Data hazards and instruction scheduling}
+As required by the assignment, we handle register dependencies in software. The register file writes on a rising edge, and ID/EX captures register operands on a rising edge as well. With the producer's WB edge at the end of cycle 5, a dependent instruction in ID during cycle 5 would capture the old register value. Three intervening instruction slots place the dependent instruction in ID in cycle 6. This is the spacing used in the load example on slide 43 of Lecture 003.
+
+\medskip
+{\centering
+\begin{tabular}{@{}l*{8}{c}@{}}
+\hline
+Instruction & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 \\
+\hline
+\texttt{lw r1, 0(r2)}  & IF & ID & EX & MEM & WB & & & \\
+First NOP  & & IF & ID & EX & MEM & WB & & \\
+Second NOP & & & IF & ID & EX & MEM & WB & \\
+Third NOP  & & & & IF & ID & EX & MEM & WB \\
+\texttt{sub r10, r1, r5} & & & & & IF & ID & EX & MEM \\
+\hline
+\end{tabular}\par}
+\medskip
+
+Independent instructions can occupy those slots. A NOP is encoded as the zero instruction word, which decodes as \texttt{sll r0, r0, 0}. The register file discards writes to register zero. Separate instruction and data memories allow IF and MEM to access memory in the same cycle.
+
+\subsection*{Designer checks and verification status}
+We compiled the design in QuestaSim 2024.1 and ran two temporary simulations. The first checked reset, the IF/ID and ID/EX timing, immediate extension, and clearing the younger entries on a redirect. The second checked a scheduled arithmetic dependency, a store followed by a load at the same address, taken and untaken branches, suppression of wrong-path writes, and a \texttt{jal}/\texttt{jr} round trip. Both simulations passed. The full comparison of the register and memory contents against Part 1 is pending.
+
+The instruction image uses the Part 1 hexadecimal format, and the data image uses its binary format. Data memory still has 512 32-bit words. The two output ports observe words 500 and 501. The pipelined instance reads the data image at startup and keeps stores in the simulated memory array.
+\end{document}
