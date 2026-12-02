@@ -1,6 +1,7 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage[hmargin=22mm,vmargin=18mm]{geometry}
 \usepackage{graphicx}
+\usepackage{float}
 \usepackage{xcolor}
 \usepackage{tabularx}
 \definecolor{phaseblue}{RGB}{13,46,99}
@@ -40,13 +41,13 @@
 \textit{To be completed with the Part 1 implementation and verification results.}
 
 \section*{Part 2. Five-stage pipelined implementation}
-We reused the Part 1 controller, register file, immediate extender, ALU, and instruction encodings. The \texttt{mips\_pipeline} module has the same four ports as the single-cycle core. We followed the five-stage organization in Lecture 003 \cite{lecture}.
+We reused the Part 1 controller, register file, immediate extender, ALU, and instruction encodings. The \texttt{mips\_pipeline} module has the same four ports as the single-cycle core. We followed the five-stage organization shown in Figure~\ref{fig:lecture-pipeline}.
 
 \subsection*{Step 1. Instruction fetch and decode}
 We first connected the PC to instruction memory and saved the fetched instruction and its $PC+4$ in IF/ID. In ID, the controller decodes the instruction while the register file reads \texttt{rs} and \texttt{rt}. ID/EX captures both register values, the extended immediate, the shift amount, and the control signals. The Part 1 signals \texttt{MemtoReg} and \texttt{DataC} are encoded as a two-bit result selector for the ALU result, loaded word, or link address.
 
 \subsection*{Step 2. Execution, memory, and writeback}
-We placed the operand multiplexers in EX and the result multiplexer in WB, following the textbook datapaths \cite{hennessy,harris}. In EX, the original \texttt{rt} value feeds the store-data path while the ALU can use the immediate for the address. The destination multiplexer chooses \texttt{rt}, \texttt{rd}, or register 31. MEM uses the ALU result as the load or store address. WB selects the ALU result, loaded word, or saved $PC+4$ for \texttt{jal}. The register file writes the selected value on the rising edge.
+We placed the operand multiplexers in EX and the result multiplexer in WB, as shown in Figures~\ref{fig:hp-datapath} and~\ref{fig:hh-flush}. In EX, the original \texttt{rt} value feeds the store-data path while the ALU can use the immediate for the address. The destination multiplexer chooses \texttt{rt}, \texttt{rd}, or register 31. MEM uses the ALU result as the load or store address. WB selects the ALU result, loaded word, or saved $PC+4$ for \texttt{jal}. The register file writes the selected value on the rising edge.
 
 \medskip
 {\renewcommand{\arraystretch}{1.18}
@@ -61,11 +62,39 @@ MEM/WB & Valid bit, ALU result, loaded word, link address, result selector, dest
 \hline
 \end{tabularx}}
 
-\newpage
-\subsection*{Control hazards}
-The PC redirect comes directly from EX \cite{lecture,harris}. Figure C.19 routes the redirect through EX/MEM \cite{hennessy}. The ALU zero flag resolves \texttt{beq} and \texttt{bne}, whose target is $PC+4+(\mathrm{signext}(\mathrm{imm})\ll2)$. For \texttt{j} and \texttt{jal}, EX combines the upper four bits of the saved $PC+4$, the jump index, and two zero bits. For \texttt{jr}, it uses the saved \texttt{rs} value.
+\medskip
+\textbf{Designer checks.} QuestaSim 2024.1 checks passed for reset, stage timing, scheduled dependencies, shifts, immediate operations, store/load behavior, branch flushing, and a \texttt{jal}/\texttt{jr} round trip. The full register and memory comparison against Part 1 is pending.
 
-A redirect updates the PC and invalidates the younger entries in IF/ID and ID/EX, corresponding to \texttt{FlushD} and \texttt{FlushE} in Figure 7.60. Invalid entries cannot redirect or write state. The redirecting instruction advances to MEM so that \texttt{jal} can write its link.
+\newpage
+\subsection*{Datapath figures}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=.93\linewidth]{figures/lecture003-slide19.png}
+  \caption{The course's five-stage MIPS datapath and pipeline controller (Lecture 003, slide 19 \cite{lecture}).}
+  \label{fig:lecture-pipeline}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=.87\linewidth]{figures/hennessy-patterson-c19.png}
+  \caption{The ALU input muxes follow ID/EX, and the result mux follows MEM/WB (Hennessy and Patterson, Figure C.19 \cite{hennessy}).}
+  \label{fig:hp-datapath}
+\end{figure}
+
+We kept hexadecimal instruction images and binary data images. The pipeline loads its 512-word data array at startup and applies stores to the array. The two output ports observe words 500 and 501.
+
+\subsection*{Control hazards}
+The PC redirect comes directly from EX \cite{lecture,harris}. The datapath in Figure~\ref{fig:hp-datapath} routes the redirect through EX/MEM. The ALU zero flag resolves \texttt{beq} and \texttt{bne}, whose target is $PC+4+(\mathrm{signext}(\mathrm{imm})\ll2)$. For \texttt{j} and \texttt{jal}, EX combines the upper four bits of the saved $PC+4$, the jump index, and two zero bits. For \texttt{jr}, it uses the saved \texttt{rs} value.
+
+A redirect updates the PC and invalidates the younger entries in IF/ID and ID/EX, corresponding to \texttt{FlushD} and \texttt{FlushE} in Figure~\ref{fig:hh-flush}. Invalid entries cannot redirect or write state. The redirecting instruction advances to MEM so that \texttt{jal} can write its link.
+
+\newpage
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=.88\linewidth]{figures/harris-harris-760.png}
+  \caption{EX-stage redirect and flush paths (Harris and Harris, Figure 7.60 \cite{harris}). Our MIPS implementation uses these paths and schedules data dependencies in software.}
+  \label{fig:hh-flush}
+\end{figure}
 
 \subsection*{Data hazards and instruction scheduling}
 We schedule register dependencies in software. Both register writeback and ID/EX sampling occur on rising edges. If the producer writes at the end of cycle 5, ID/EX would still sample the old value on that same edge. Three intervening slots put the dependent instruction in ID in cycle 6, as in the load example on slide 43 \cite{lecture}.
@@ -87,11 +116,6 @@ Instruction & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 \\
 \medskip
 
 Independent instructions can occupy those slots. A NOP is encoded as the zero instruction word, which decodes as \texttt{sll r0, r0, 0}. The register file discards writes to register zero. Separate instruction and data memories allow IF and MEM to access memory in the same cycle.
-
-\subsection*{Designer checks and verification status}
-The QuestaSim 2024.1 designer checks passed for reset, stage timing, scheduled dependencies, shifts, immediate operations, a store followed by a load, taken and untaken branches, wrong-path write suppression, and a \texttt{jal}/\texttt{jr} round trip. The full register and memory comparison against Part 1 is pending.
-
-We kept hexadecimal instruction images and binary data images. The pipeline loads its 512-word data array at startup and applies stores to the array. The two output ports observe words 500 and 501.
 
 {\small
 \begin{thebibliography}{9}
