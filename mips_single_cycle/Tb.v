@@ -103,96 +103,76 @@ module Tb;
         #1;
 
         rtype(0,  6'b100000, 1, 2, 3, 0,
-              32'd17, 32'd25, 32'd42, "R add");
+              -32'sd237, 32'd918, 32'd681, "R add");
         rtype(4,  6'b100010, 1, 2, 3, 0,
-              32'd50, 32'd8, 32'd42, "R sub");
+              32'd143, 32'd578, -32'sd435, "R sub");
         rtype(8,  6'b100100, 1, 2, 3, 0,
-              32'hf0f0, 32'h0ff0, 32'h00f0, "R and");
+              32'h9d40b6e7, 32'h728c5ad1, 32'h100012c1, "R and");
         rtype(12, 6'b100101, 1, 2, 3, 0,
-              32'hf000, 32'h00f0, 32'hf0f0, "R or");
+              32'h341a097e, 32'hc285b0a1, 32'hf69fb9ff, "R or");
         rtype(16, 6'b100110, 1, 2, 3, 0,
-              32'hffff0000, 32'h00ff00ff, 32'hff0000ff, "R xor");
+              32'h7c3ef109, 32'h2618b4d2, 32'h5a2645db, "R xor");
         rtype(20, 6'b100111, 1, 2, 3, 0,
-              32'h0f0f0f0f, 32'h33333333,
-              ~(32'h0f0f0f0f | 32'h33333333), "R nor");
+              32'h1267ac90, 32'ha9341b62, 32'h4488400d, "R nor");
         rtype(24, 6'b101010, 1, 2, 3, 0,
-              32'hffffffff, 32'd1, 32'd1, "R slt signed");
-        rtype(28, 6'b000000, 1, 2, 3, 4,
-              32'd0, 32'h3, 32'h30, "R sll");
-        rtype(32, 6'b000010, 1, 2, 3, 4,
-              32'd0, 32'hf0, 32'hf, "R srl");
-        rtype(36, 6'b000011, 1, 2, 3, 4,
-              32'd0, 32'hfffffff0, 32'hffffffff, "R sra");
+              -32'sd137, 32'd46, 32'd1, "R slt signed");
+        rtype(28, 6'b000000, 0, 2, 3, 5,
+              32'd0, 32'h0239ab67, 32'h47356ce0, "R sll");
+        rtype(32, 6'b000010, 0, 2, 3, 9,
+              32'd0, 32'hd4568b2d, 32'h006a2b45, "R srl");
+        rtype(36, 6'b000011, 0, 2, 3, 7,
+              32'd0, 32'ha5647219, 32'hff4ac8e4, "R sra");
 
-        // Controller opcodes: addi=001000, slti=001001
-        itype(40, 6'b001000, 1, 2, 16'hfffe,
-              32'd10, 32'd8, "addi sign extend");
-              
-        // Updated slti signed test case with imm = 16'h0001 (-1 < 1 -> 1)
-        itype(44, 6'b001001, 1, 2, 16'h0001,
-              32'hffffffff, 32'd1, "slti signed");
+        itype(40, 6'b001000, 1, 2, 16'hffe5,
+              32'd643, 32'd616, "addi sign extend");
+        itype(44, 6'b001001, 1, 2, 16'hffe9,
+              32'd183, 32'd0, "slti signed");
 
-        // lw opcode = 001010
-        uut.DP.data_mem.mem_data[5] = 32'hcafe1234;
-        uut.DP.RegFile.register[1] = 32'd20;
-        step(48, {6'b001010, 5'd1, 5'd2, 16'd0}, 52, "lw");
-        regcheck("lw", 2, 32'hcafe1234);
+        // (124 - 16) / 4 = word 27.
+        uut.DP.data_mem.mem_data[27] = 32'h72d8a61b;
+        uut.DP.RegFile.register[1] = 32'd124;
+        step(48, {6'b001010, 5'd1, 5'd2, 16'hfff0}, 52, "lw negative offset");
+        regcheck("lw word 27", 2, 32'h72d8a61b);
 
-        // sw opcode = 001011
-        uut.DP.RegFile.register[1] = 32'd24;
-        uut.DP.RegFile.register[2] = 32'h12345678;
-        step(52, {6'b001011, 5'd1, 5'd2, 16'd0}, 56, "sw");
-        report("sw memory[6]", 32'h12345678,
-               uut.DP.data_mem.mem_data[6]);
+        // (140 + 28) / 4 = word 42.
+        uut.DP.RegFile.register[1] = 32'd140;
+        uut.DP.RegFile.register[2] = 32'hb63e570c;
+        step(52, {6'b001011, 5'd1, 5'd2, 16'd28}, 56, "sw positive offset");
+        report("sw word 42", 32'hb63e570c, uut.DP.data_mem.mem_data[42]);
 
-        // andi opcode = 001110
-        itype(56, 6'b001110, 1, 2, 16'h00ff,
-              32'h12345678, 32'h78, "andi zero extend");
+        itype(56, 6'b001110, 1, 2, 16'h9b72,
+              32'hb3425ee9, 32'h00001a60, "andi zero extend");
+        itype(60, 6'b001111, 1, 2, 16'hb891,
+              32'h468b0c25, 32'h468bbcb5, "ori zero extend");
+        itype(64, 6'b010000, 1, 2, 16'hd67b,
+              32'h63b4a29d, 32'h63b474e6, "xori zero extend");
+        itype(68, 6'b010001, 0, 2, 16'h9e53,
+              32'd0, 32'h9e530000, "lui");
 
-        // ori opcode = 001111
-        itype(60, 6'b001111, 1, 2, 16'h00ff,
-              32'h12340000, 32'h123400ff, "ori zero extend");
+        uut.DP.RegFile.register[1] = 32'h91d07cb6;
+        uut.DP.RegFile.register[2] = 32'h91d07cb6;
+        step(72, {6'b001100, 5'd1, 5'd2, 16'd9}, 112, "beq taken");
 
-        // xori opcode = 010000
-        itype(64, 6'b010000, 1, 2, 16'hffff,
-              32'h12340000, 32'h1234ffff, "xori zero extend");
+        uut.DP.RegFile.register[1] = 32'd619;
+        uut.DP.RegFile.register[2] = 32'd614;
+        step(84, {6'b001100, 5'd1, 5'd2, 16'd7}, 88, "beq not taken");
 
-        // lui opcode = 010001
-        itype(68, 6'b010001, 1, 2, 16'h1234,
-              32'd0, 32'h12340000, "lui");
+        uut.DP.RegFile.register[1] = -32'sd83;
+        uut.DP.RegFile.register[2] = 32'd247;
+        step(88, {6'b001101, 5'd1, 5'd2, 16'hfffb}, 72, "bne taken negative");
 
-        // beq opcode = 001100
-        uut.DP.RegFile.register[1] = 7;
-        uut.DP.RegFile.register[2] = 7;
-        step(72, {6'b001100, 5'd1, 5'd2, 16'd2}, 84, "beq taken");
+        uut.DP.RegFile.register[1] = 32'h582dc3a9;
+        uut.DP.RegFile.register[2] = 32'h582dc3a9;
+        step(84, {6'b001101, 5'd1, 5'd2, 16'd6}, 88, "bne not taken");
 
-        uut.DP.RegFile.register[1] = 7;
-        uut.DP.RegFile.register[2] = 8;
-        step(84, {6'b001100, 5'd1, 5'd2, 16'd2}, 88, "beq not taken");
+        step(92, {6'b000010, 26'd43}, 172, "j target");
+        step(172, {6'b000011, 26'd61}, 244, "jal target");
+        regcheck("jal link r31", 31, 176);
 
-        // bne opcode = 001101
-        uut.DP.RegFile.register[1] = 7;
-        uut.DP.RegFile.register[2] = 8;
-        step(88, {6'b001101, 5'd1, 5'd2, 16'hfffe}, 84,
-             "bne taken negative");
-
-        uut.DP.RegFile.register[1] = 9;
-        uut.DP.RegFile.register[2] = 9;
-        step(84, {6'b001101, 5'd1, 5'd2, 16'd1}, 88,
-             "bne not taken");
-
-        // j opcode = 000010
-        step(92, {6'b000010, 26'd40}, 160, "j target");
-
-        // jal opcode = 000011
-        step(160, {6'b000011, 26'd45}, 180, "jal target");
-        regcheck("jal link r31", 31, 164);
-
-        // jr is R-type: opcode=000000, funct=001000
-        uut.DP.RegFile.register[4] = 32'd200;
-        step(180,
+        uut.DP.RegFile.register[4] = 32'd332;
+        step(244,
              {6'b000000, 5'd4, 5'd0, 5'd0, 5'd0, 6'b001000},
-             200, "jr target");
+             332, "jr target");
 
         $display("Completed %0d comparisons. FAIL lines above indicate mismatches.",
                  checks);

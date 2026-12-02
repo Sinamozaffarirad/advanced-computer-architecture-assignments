@@ -38,8 +38,132 @@
 \end{tabularx}
 
 \section*{Part 1. Instruction implementation and verification}
-\textit{To be completed with the Part 1 implementation and verification results.}
+Part 1 extends the supplied single-cycle MIPS core to execute the eleven R-type and ten I-type instructions listed in the assignment. The design retains the top-level \texttt{mips(clk,rst,out1,out2)} interface and the separate instruction and data memories.
 
+\subsection*{Changes from the supplied RTL}
+{\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\hline
+\textbf{Source file} & \textbf{Change and reason} \\
+\hline
+\texttt{cntrlr.v} & The starter passed only \texttt{func[2:0]} to the ALU for R-type instructions. The revised controller decodes the full six-bit function field and assigns a four-bit ALU operation. It also decodes the additional immediate and branch instructions and recognizes \texttt{jr} within the R-type group. \\
+\texttt{ELMNTS1.v} & The ALU gained XOR, NOR, the three fixed shifts, and a pass-through operation for \texttt{lui}. Comparisons are signed. A selectable immediate extender replaces the sign-only extender, and the register file discards writes to register zero. Instruction memory now reads a hexadecimal image. \\
+\texttt{datapath.v} & The ALU can take a shift count as operand A and a register or extended immediate as operand B. The branch logic can test equality or inequality, and the absolute jump uses the full 26-bit index. \\
+\texttt{mips.v} & The top level connects the wider ALU control and the new \texttt{ASrc}, \texttt{ExtSel}, and \texttt{BranchNotEqual} signals between the controller and datapath. \\
+\texttt{Tb.v} & The baseline testbench applied a clock and reset and stopped after a delay. The revised testbench supplies encoded instructions, sets their operands, and compares actual PC, register, and memory values with explicit expected values. \\
+\hline
+\end{tabularx}}
+
+\subsection*{Single-cycle execution path}
+The current PC addresses instruction memory. The instruction's opcode and function bits drive the controller, while its source fields address the two register-file read ports. The selected ALU operands produce an arithmetic result, an effective address, or a zero flag for the branch decision. The writeback and next-PC multiplexers select values for the active instruction. Register writes and stores take effect on the rising clock edge.
+
+\newpage
+\subsection*{Instruction encoding and ALU control}
+Bits \texttt{[31:26]} hold the opcode. With opcode \texttt{0x00}, the controller uses the R-type function in \texttt{[5:0]}. The register fields are \texttt{rs[25:21]}, \texttt{rt[20:16]}, and \texttt{rd[15:11]}, and fixed shifts use \texttt{shamt[10:6]}. I-type instructions use \texttt{rs}, \texttt{rt}, and a 16-bit immediate in \texttt{[15:0]}. The field layout follows the MIPS ISA lecture \cite{isa}.
+
+\textbf{R-type instructions} \hfill Opcode \texttt{0x00}
+
+{\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\linewidth}{@{}lllX@{}}
+\hline
+\textbf{Instruction} & \textbf{Function} & \textbf{ALU select} & \textbf{Operation} \\
+\hline
+\texttt{add} & \texttt{0x20} & \texttt{0x2} & Add the register operands. \\
+\texttt{sub} & \texttt{0x22} & \texttt{0x3} & Subtract \texttt{rt} from \texttt{rs}. \\
+\texttt{and} & \texttt{0x24} & \texttt{0x0} & Bitwise AND. \\
+\texttt{or}  & \texttt{0x25} & \texttt{0x1} & Bitwise OR. \\
+\texttt{xor} & \texttt{0x26} & \texttt{0x5} & Bitwise XOR. \\
+\texttt{nor} & \texttt{0x27} & \texttt{0x6} & Complement the bitwise OR. \\
+\texttt{slt} & \texttt{0x2A} & \texttt{0x4} & Write 1 if the signed \texttt{rs} value is less than \texttt{rt}, otherwise 0. \\
+\texttt{sll} & \texttt{0x00} & \texttt{0x7} & Shift \texttt{rt} left by \texttt{shamt}, filling with zeros. \\
+\texttt{srl} & \texttt{0x02} & \texttt{0x8} & Shift \texttt{rt} right by \texttt{shamt}, filling with zeros. \\
+\texttt{sra} & \texttt{0x03} & \texttt{0x9} & Shift \texttt{rt} right by \texttt{shamt}, replicating the sign bit. \\
+\texttt{jr}  & \texttt{0x08} & --- & Use the value in \texttt{rs} as the next PC. \\
+\hline
+\end{tabularx}}
+
+\medskip
+\textbf{I-type instructions}
+
+{\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\linewidth}{@{}lllX@{}}
+\hline
+\textbf{Instruction} & \textbf{Opcode} & \textbf{ALU select} & \textbf{Operation} \\
+\hline
+\texttt{addi} & \texttt{0x08} & \texttt{0x2} & Add a signed immediate to \texttt{rs}. \\
+\texttt{slti} & \texttt{0x09} & \texttt{0x4} & Compare \texttt{rs} with a signed immediate. \\
+\texttt{lw}   & \texttt{0x0A} & \texttt{0x2} & Load the word at the base address plus the signed offset. \\
+\texttt{sw}   & \texttt{0x0B} & \texttt{0x2} & Store the original \texttt{rt} value at that address. \\
+\texttt{beq}  & \texttt{0x0C} & \texttt{0x3} & Branch when the two register values are equal. \\
+\texttt{bne}  & \texttt{0x0D} & \texttt{0x3} & Branch when the two register values differ. \\
+\texttt{andi} & \texttt{0x0E} & \texttt{0x0} & Bitwise AND with a zero-extended immediate. \\
+\texttt{ori}  & \texttt{0x0F} & \texttt{0x1} & Bitwise OR with a zero-extended immediate. \\
+\texttt{xori} & \texttt{0x10} & \texttt{0x5} & Bitwise XOR with a zero-extended immediate. \\
+\texttt{lui}  & \texttt{0x11} & \texttt{0xA} & Place the immediate in bits \texttt{[31:16]} and clear bits \texttt{[15:0]}. \\
+\hline
+\end{tabularx}}
+
+\medskip
+The final controller uses the project-specific opcode map above. In the baseline, \texttt{addi}, \texttt{slti}, \texttt{lw}, \texttt{sw}, and \texttt{beq} occupied opcodes \texttt{0x01} through \texttt{0x05}, and \texttt{jr} had its own opcode. Existing machine words must be re-encoded for the final controller. In the final map, \texttt{0x08} is the opcode for \texttt{addi} and also the function code for \texttt{jr} under R-type opcode \texttt{0x00}. The two fields represent different decisions.
+
+\newpage
+\subsection*{Operand selection, memory, and writeback}
+The controller defaults the control outputs to zero, then sets the signals needed for the decoded instruction. The internal \texttt{AluOperation} field widened from three to four bits because the revised ALU has eleven operations. Its combinational case also has a zero-result default. \texttt{slt} and \texttt{slti} use \texttt{\$signed} on both operands so that, for example, \texttt{0xFFFFFFFF} compares as $-1$.
+
+\texttt{ASrc=0} sends the first register value to operand A. With \texttt{ASrc=1}, the mux sends the zero-extended shift field instead. A shift uses \texttt{rt} as its data and the low five bits of operand A as its count. \texttt{AluSrc=0} selects the second register value for operand B. \texttt{AluSrc=1} selects the output of the immediate extender.
+
+{\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\linewidth}{@{}llX@{}}
+\hline
+\textbf{ExtSel} & \textbf{Immediate format} & \textbf{Instructions} \\
+\hline
+\texttt{00} & Replicate bit 15 into the upper half & \texttt{addi}, \texttt{slti}, \texttt{lw}, \texttt{sw}, \texttt{beq}, \texttt{bne} \\
+\texttt{01} & Fill the upper half with zeros & \texttt{andi}, \texttt{ori}, \texttt{xori} \\
+\texttt{10} & Place the immediate in the upper half & \texttt{lui}, with the ALU passing operand B through \\
+\hline
+\end{tabularx}}
+
+\medskip
+For \texttt{lw} and \texttt{sw}, the ALU adds the base in \texttt{rs} to the extended offset. Data memory indexes the addressed word using \texttt{address >> 2}. A store uses the unmodified second register value as its write data. A load selects the memory output through \texttt{MemtoReg} and writes it to \texttt{rt}. \texttt{RegDst} selects \texttt{rt} for I-type writes, \texttt{rd} for R-type writes, or register 31 for \texttt{jal}. The second writeback mux uses \texttt{DataC} to select $PC+4$ for the link.
+
+\subsection*{Branch and jump targets}
+The ALU subtracts the two register values for a branch. \texttt{beq} uses the zero flag directly. \texttt{bne} sets \texttt{BranchNotEqual} to invert that test. A taken branch uses $PC+4+(\mathrm{signext}(\mathrm{imm})\ll2)$. The shift converts the signed word offset into a byte offset. On an untaken branch, the next address is $PC+4$.
+
+The final \texttt{j} and \texttt{jal} opcodes are \texttt{0x02} and \texttt{0x03}. Their target concatenates the upper four bits of $PC+4$, all 26 index bits, and two zero bits. The baseline shifted inside a 26-bit path and joined it to six PC bits, which could discard the top two index bits. \texttt{jr} selects the first register value directly and clears the register-write control.
+
+\subsection*{Memory images and arithmetic behavior}
+Instruction and data memory still contain 256 and 512 words of 32 bits, respectively. \texttt{out1} and \texttt{out2} expose data words 500 and 501. The instruction loader changed from \texttt{\$readmemb} to \texttt{\$readmemh} so each instruction can be written as eight hexadecimal digits. The data loader still expects binary. The core retains the low 32 bits of arithmetic results on overflow and uses aligned word addresses in the supplied test cases.
+
+\newpage
+\subsection*{Part 1 verification}
+We ran the \texttt{Tb.v} testbench in QuestaSim 2024.1. It initializes the instruction memory, data memory, and register file, then loads each test instruction at a chosen PC. It sets the operands, pulses the clock, and compares the PC with the expected next address. When the test writes a register or memory, it also compares the value at that destination. Separate scratch memory images were used for the run because the legacy data-memory module writes its initialization file during startup.
+
+All 21 required mnemonics appeared in the testbench. The testbench also exercised \texttt{j} and \texttt{jal}, which use the same jump path. Several tests make more than one comparison because the PC and the destination value are checked separately.
+
+{\renewcommand{\arraystretch}{1.16}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\hline
+\textbf{Behavior} & \textbf{Representative expected and observed result} \\
+\hline
+Arithmetic and signed comparisons & \texttt{add} produced 681 and \texttt{sub} produced $-435$. \texttt{slt} returned 1 for $-137<46$, and \texttt{slti} returned 0 for $183<-23$. \\
+Immediate extension & \texttt{addi} added $-27$ to 643 to produce 616. \texttt{xori} with \texttt{0xD67B} produced \texttt{0x63B474E6}, and \texttt{lui} produced \texttt{0x9E530000}. \\
+Fixed shift & \texttt{sra} shifted \texttt{0xA5647219} right by seven and produced \texttt{0xFF4AC8E4}. \\
+Memory access & \texttt{lw} read \texttt{0x72D8A61B} from word 27 using offset $-16$. \texttt{sw} wrote \texttt{0xB63E570C} to word 42 using offset 28. \\
+Control flow & Taken and untaken \texttt{beq}/\texttt{bne} cases matched, including a backward \texttt{bne} from byte address 88 to 72. \texttt{jal} wrote 176 to register 31, and \texttt{jr} loaded 332 into the PC. \\
+\hline
+\end{tabularx}}
+
+\medskip
+The transcript contained \textbf{44 passing comparisons}. Figure~\ref{fig:part1-terminal} shows representative comparisons and the simulator summary.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=.94\linewidth]{figures/part1-questasim-results.png}
+  \caption{Selected expected and actual values from the Part 1 QuestaSim transcript on the Windows PC.}
+  \label{fig:part1-terminal}
+\end{figure}
+
+\newpage
 \section*{Part 2. Five-stage pipelined implementation}
 We reused the Part 1 controller, register file, immediate extender, ALU, and instruction encodings. The \texttt{mips\_pipeline} module has the same four ports as the single-cycle core. We followed the five-stage organization shown in Figure~\ref{fig:lecture-pipeline}.
 
@@ -114,10 +238,64 @@ Instruction & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 \\
 
 Independent instructions can occupy those slots. A NOP is encoded as the zero instruction word, which decodes as \texttt{sll r0, r0, 0}. The register file discards writes to register zero. Separate instruction and data memories allow IF and MEM to access memory in the same cycle.
 
+\newpage
+\section*{Part 3. Application program: vector dot product}
+The program in \texttt{dot\_product.asm} computes $\sum_{i=0}^{3} A_i B_i$ for two vectors of signed 32-bit words. The data image contains $A=[1,2,3,4]$ and $B=[5,6,7,8]$. The instruction image uses the opcode map in the supplied controller.
+
+\subsection*{Memory layout and completion}
+We placed the inputs in the first eight data words because the supplied materials did not specify input addresses. The result and completion flag use the two existing data-memory outputs. The data image initializes both output words to zero.
+
+{\renewcommand{\arraystretch}{1.13}
+\begin{tabularx}{\linewidth}{@{}llX@{}}
+\hline
+\textbf{Data} & \textbf{Word index} & \textbf{Byte address} \\
+\hline
+Vector $A$ & 0--3 & 0, 4, 8, 12 \\
+Vector $B$ & 4--7 & 16, 20, 24, 28 \\
+Result (\texttt{out1}) & 500 & 2000 \\
+DONE (\texttt{out2}) & 501 & 2004 \\
+\hline
+\end{tabularx}}
+
+\subsection*{Repeated addition and instruction schedule}
+The outer loop loads one pair with \texttt{lw}, advances both pointers by four bytes, and reduces the number of pairs remaining. If $B_i=0$, the program skips the inner loop and finishes the current pair. If $B_i>0$, the inner loop adds $A_i$ to the sum and counts down. If $B_i<0$, the program uses \texttt{sub} once to form $-A_i$, and the inner loop adds that value and counts upward. In both cases the inner loop ends when the counter reaches zero.
+
+\begin{verbatim}
+sum = 0
+for i = 0 to 3:
+    addend = A[i]
+    remaining = B[i]
+    step = -1
+    if remaining < 0:
+        addend = -addend
+        step = 1
+    while remaining != 0:
+        remaining = remaining + step
+        sum = sum + addend
+store sum at byte address 2000
+store 1 at byte address 2004
+\end{verbatim}
+
+After loading $B_i$, the two pointer updates and the pair-count update fill the three slots before the branch reads the loaded value. In the inner loop, the sum update and two NOPs fill the three slots between the counter update and its branch. This follows the software scheduling described in Part 2 \cite{lecture}.
+
+Once all four pairs are processed, the program stores the sum at byte address 2000, writes 1 to DONE at byte address 2004, and enters a terminal branch loop. A testbench can read the result after observing DONE equal to 1.
+
+\newpage
+\subsection*{Observed application results}
+The expected result for the assignment vectors is $5+12+21+32=70$. In a separate mixed-sign run, $A=[3,-4,9,-2]$ and $B=[-2,3,0,-5]$ gave $-8$. Both cores produced these values in QuestaSim, with the result visible before DONE was asserted. Figure~\ref{fig:part3-terminal} shows the corresponding simulator log lines in the Windows terminal.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=.94\linewidth]{figures/part3-questasim-results.png}
+  \caption{QuestaSim output for both Part 3 test cases on the single-cycle core (\texttt{pipeline=0}) and the pipelined core (\texttt{pipeline=1}).}
+  \label{fig:part3-terminal}
+\end{figure}
+
 {\small
 \begin{thebibliography}{9}
 \setlength{\itemsep}{0pt}
 \setlength{\parsep}{0pt}
+\bibitem{isa} S. Safari, \textit{MIPS ISA}, Advanced Computer Architecture, University of Tehran, Lecture 002, slides 8, 10--12, and the immediate and branch instruction sections.
 \bibitem{lecture} S. Safari, \textit{Pipeline -- Basic Concepts}, Advanced Computer Architecture, University of Tehran, Lecture 003, slides 17--19, 43, and 96--103.
 \bibitem{hennessy} J. L. Hennessy and D. A. Patterson, \textit{Computer Architecture: A Quantitative Approach}, 6th ed., Appendix C, Fig. C.19.
 \bibitem{harris} S. L. Harris and D. M. Harris, \textit{Digital Design and Computer Architecture, RISC-V Edition}, Fig. 7.60, p. 452.
