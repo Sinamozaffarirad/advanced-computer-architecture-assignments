@@ -40,13 +40,13 @@
 \textit{To be completed with the Part 1 implementation and verification results.}
 
 \section*{Part 2. Five-stage pipelined implementation}
-We reused the Part 1 controller, register file, immediate extender, ALU, and instruction encodings. The \texttt{mips\_pipeline} module has the same four ports as the single-cycle core. We followed the five-stage organization in Lecture 003 \cite{lecture}. The R3000 example also uses this stage sequence \cite{stallings}.
+We reused the Part 1 controller, register file, immediate extender, ALU, and instruction encodings. The \texttt{mips\_pipeline} module has the same four ports as the single-cycle core. We followed the five-stage organization in Lecture 003 \cite{lecture}.
 
 \subsection*{Step 1. Instruction fetch and decode}
 We first connected the PC to instruction memory and saved the fetched instruction and its $PC+4$ in IF/ID. In ID, the controller decodes the instruction while the register file reads \texttt{rs} and \texttt{rt}. ID/EX captures both register values, the extended immediate, the shift amount, and the control signals. The Part 1 signals \texttt{MemtoReg} and \texttt{DataC} are encoded as a two-bit result selector for the ALU result, loaded word, or link address.
 
 \subsection*{Step 2. Execution, memory, and writeback}
-We placed the operand multiplexers in EX and the result multiplexer in WB, following the textbook datapaths \cite{hennessy,harris,silc}. In EX, the original \texttt{rt} value feeds the store-data path while the ALU can use the immediate for the address. The destination multiplexer chooses \texttt{rt}, \texttt{rd}, or register 31. MEM uses the ALU result as the load or store address. WB selects the ALU result, loaded word, or saved $PC+4$ for \texttt{jal}. The register file writes the selected value on the rising edge.
+We placed the operand multiplexers in EX and the result multiplexer in WB, following the textbook datapaths \cite{hennessy,harris}. In EX, the original \texttt{rt} value feeds the store-data path while the ALU can use the immediate for the address. The destination multiplexer chooses \texttt{rt}, \texttt{rd}, or register 31. MEM uses the ALU result as the load or store address. WB selects the ALU result, loaded word, or saved $PC+4$ for \texttt{jal}. The register file writes the selected value on the rising edge.
 
 \medskip
 {\renewcommand{\arraystretch}{1.18}
@@ -98,9 +98,7 @@ We kept hexadecimal instruction images and binary data images. The pipeline load
 \setlength{\itemsep}{0pt}
 \setlength{\parsep}{0pt}
 \bibitem{lecture} S. Safari, \textit{Pipeline -- Basic Concepts}, Advanced Computer Architecture, University of Tehran, Lecture 003, slides 17--19, 43, and 96--103.
-\bibitem{stallings} W. Stallings, \textit{Computer Organization and Architecture: Designing for Performance}, 10th ed., Fig. 15.10 and Table 15.9.
-\bibitem{hennessy} J. L. Hennessy and D. A. Patterson, \textit{Computer Architecture: A Quantitative Approach}, 6th and 7th eds., Appendix C, Fig. C.19.
+\bibitem{hennessy} J. L. Hennessy and D. A. Patterson, \textit{Computer Architecture: A Quantitative Approach}, 6th ed., Appendix C, Fig. C.19.
 \bibitem{harris} S. L. Harris and D. M. Harris, \textit{Digital Design and Computer Architecture, RISC-V Edition}, Fig. 7.60, p. 452.
-\bibitem{silc} J. \v{S}ilc, B. Robi\v{c}, and T. Ungerer, \textit{Processor Architecture: From Dataflow to Superscalar and Beyond}, Fig. 1.4, p. 20.
 \end{thebibliography}}
 \end{document}
