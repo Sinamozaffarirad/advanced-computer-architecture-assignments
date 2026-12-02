@@ -62,9 +62,6 @@ MEM/WB & Valid bit, ALU result, loaded word, link address, result selector, dest
 \hline
 \end{tabularx}}
 
-\medskip
-\textbf{Designer checks.} QuestaSim 2024.1 checks passed for reset, stage timing, and the scheduled smoke program. The verification results on page~\pageref{sec:part2-results} give the final-state comparison against Part 1.
-
 \newpage
 \subsection*{Datapath figures}
 \begin{figure}[H]
@@ -116,44 +113,6 @@ Instruction & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 \\
 \medskip
 
 Independent instructions can occupy those slots. A NOP is encoded as the zero instruction word, which decodes as \texttt{sll r0, r0, 0}. The register file discards writes to register zero. Separate instruction and data memories allow IF and MEM to access memory in the same cycle.
-
-\newpage
-\subsection*{Part 2 verification results}
-\label{sec:part2-results}
-We loaded the same NOP-scheduled machine code and initial data into the single-cycle and pipelined cores. Both ran to the terminal jump loop, allowing earlier instructions to complete before we compared every register and data-memory word. The comparison reported zero mismatches across 32 registers and 512 memory words.
-
-{\renewcommand{\arraystretch}{1.17}
-\begin{tabularx}{\linewidth}{@{}lX@{}}
-\hline
-\textbf{Part 2 requirement} & \textbf{Evidence} \\
-\hline
-Five stages and four pipeline registers & RTL inspection confirmed IF/ID, ID/EX, EX/MEM, and MEM/WB. Simulation checked reset and the fetch-to-execute timing. \\
-(a) Preserve final processor state & Both cores produced identical final state for the same scheduled smoke program. The testbench was set to stop at the first register or memory mismatch. \\
-(b) Schedule data dependencies in software & We ran \texttt{addi r1,r0,7} followed by \texttt{addi r2,r1,1}. With two NOPs, \texttt{r2} was 1. With three NOPs, \texttt{r2} was 8, the expected result. \\
-\hline
-\end{tabularx}}
-
-\medskip
-\textbf{Selected expected and observed values}
-
-{\renewcommand{\arraystretch}{1.17}
-\begin{tabularx}{\linewidth}{@{}lX@{}}
-\hline
-\textbf{Check} & \textbf{Matched values in both cores} \\
-\hline
-Arithmetic, store, and load & \texttt{r3 = r4 = 16}, and data word 500 held 16. \\
-Immediate logic and fixed shift & \texttt{r9 = 0xABCD9234}, and \texttt{r10 = 0x00000090}. \\
-Branch flush and subroutine return & The flush suppressed the wrong-path write to \texttt{r5}, which remained 0. The \texttt{jal} link was 80 in \texttt{r31}, and execution after \texttt{jr} stored 42 in data word 501. \\
-\hline
-\end{tabularx}}
-
-\begin{verbatim}
-# PASS: all 32 registers and 512 data words match
-# Errors: 0, Warnings: 0
-# Two NOPs: r2=1; three NOPs: r2=8
-\end{verbatim}
-
-These simulations cover a scheduled smoke program and a separate dependency timing example. Verification of the dot-product application belongs to Parts 3 and 4.
 
 {\small
 \begin{thebibliography}{9}
