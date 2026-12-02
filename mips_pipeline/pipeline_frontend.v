@@ -11,22 +11,23 @@ module pipeline_frontend(
 
     output reg ex_valid,
     output reg [31:0] ex_pc_plus4,
-    output reg [31:0] ex_operand_a,
-    output reg [31:0] ex_operand_b,
-    output reg [31:0] ex_store_data,
+    output reg [31:0] ex_rs_value,
+    output reg [31:0] ex_rt_value,
     output reg [31:0] ex_immediate,
     output reg [25:0] ex_jump_index,
+    output reg [4:0] ex_shamt,
     output reg [4:0] ex_rt,
     output reg [4:0] ex_rd,
     output reg [1:0] ex_reg_dst,
     output reg [3:0] ex_alu_op,
+    output reg ex_alu_src,
+    output reg ex_a_src,
     output reg [1:0] ex_jump,
     output reg ex_branch,
     output reg ex_branch_not_equal,
     output reg ex_mem_read,
     output reg ex_mem_write,
-    output reg ex_mem_to_reg,
-    output reg ex_link,
+    output reg [1:0] ex_result_src,
     output reg ex_reg_write
 );
     // IF: the PC and instruction memory feed the IF/ID register.
@@ -83,27 +84,29 @@ module pipeline_frontend(
         .imm(id_instruction[15:0]), .ExtSel(id_ext_sel), .extended(id_immediate)
     );
 
-    // ID/EX: hold the selected ALU operands and the independent store value.
+    // A redirect flushes both IF/ID (above) and ID/EX.
     always @(posedge clk) begin
         ex_valid <= !rst && !redirect_valid && id_valid;
         if (!rst && !redirect_valid && id_valid) begin
             ex_pc_plus4 <= id_pc_plus4;
-            ex_operand_a <= id_a_src ? {27'b0, id_instruction[10:6]} : id_rs_value;
-            ex_operand_b <= id_alu_src ? id_immediate : id_rt_value;
-            ex_store_data <= id_rt_value;
+            ex_rs_value <= id_rs_value;
+            ex_rt_value <= id_rt_value;
             ex_immediate <= id_immediate;
             ex_jump_index <= id_instruction[25:0];
+            ex_shamt <= id_instruction[10:6];
             ex_rt <= id_rt;
             ex_rd <= id_rd;
             ex_reg_dst <= id_reg_dst;
             ex_alu_op <= id_alu_op;
+            ex_alu_src <= id_alu_src;
+            ex_a_src <= id_a_src;
             ex_jump <= id_jump;
             ex_branch <= id_branch;
             ex_branch_not_equal <= id_branch_not_equal;
             ex_mem_read <= id_mem_read;
             ex_mem_write <= id_mem_write;
-            ex_mem_to_reg <= id_mem_to_reg;
-            ex_link <= id_link;
+            // Result sources: 00 = ALU, 01 = data memory, 10 = PC+4.
+            ex_result_src <= id_link ? 2'b10 : {1'b0, id_mem_to_reg};
             ex_reg_write <= id_reg_write;
         end
     end

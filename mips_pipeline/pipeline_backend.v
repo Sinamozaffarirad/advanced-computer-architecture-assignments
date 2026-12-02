@@ -5,33 +5,36 @@ module pipeline_backend(
     input rst,
     input ex_valid,
     input [31:0] ex_pc_plus4,
-    input [31:0] ex_operand_a,
-    input [31:0] ex_operand_b,
-    input [31:0] ex_store_data,
+    input [31:0] ex_rs_value,
+    input [31:0] ex_rt_value,
     input [31:0] ex_immediate,
     input [25:0] ex_jump_index,
+    input [4:0] ex_shamt,
     input [4:0] ex_rt,
     input [4:0] ex_rd,
     input [1:0] ex_reg_dst,
     input [3:0] ex_alu_op,
+    input ex_alu_src,
+    input ex_a_src,
     input [1:0] ex_jump,
     input ex_branch,
     input ex_branch_not_equal,
     input ex_mem_read,
     input ex_mem_write,
-    input ex_mem_to_reg,
-    input ex_link,
+    input [1:0] ex_result_src,
     input ex_reg_write,
 
     output redirect_valid,
     output [31:0] redirect_pc,
     output wb_write,
     output reg [4:0] wb_dest,
-    output reg [31:0] wb_data,
+    output [31:0] wb_data,
     output [31:0] out1,
     output [31:0] out2
 );
     // EX: evaluate the operation, select the destination, and resolve control flow.
+    wire [31:0] ex_operand_a = ex_a_src ? {27'b0, ex_shamt} : ex_rs_value;
+    wire [31:0] ex_operand_b = ex_alu_src ? ex_immediate : ex_rt_value;
     wire [31:0] ex_result;
     wire ex_zero;
     wire [4:0] ex_dest = ex_reg_dst[1] ? 5'd31 : (ex_reg_dst[0] ? ex_rd : ex_rt);
@@ -45,26 +48,26 @@ module pipeline_backend(
     );
 
     assign redirect_valid = !rst && ex_valid && (ex_taken || ex_jump != 2'b00);
-    assign redirect_pc = ex_jump[1] ? ex_operand_a :
+    assign redirect_pc = ex_jump[1] ? ex_rs_value :
                          ex_jump[0] ? ex_jump_target : ex_branch_target;
 
     // EX/MEM: keep the address/result, store value, destination, and remaining controls.
     reg mem_valid;
     reg [31:0] mem_result, mem_store_data, mem_pc_plus4;
     reg [4:0] mem_dest;
-    reg mem_read, mem_write, mem_to_reg, mem_link, mem_reg_write;
+    reg mem_read, mem_write, mem_reg_write;
+    reg [1:0] mem_result_src;
 
     always @(posedge clk) begin
         mem_valid <= !rst && ex_valid;
         if (!rst && ex_valid) begin
             mem_result <= ex_result;
-            mem_store_data <= ex_store_data;
+            mem_store_data <= ex_rt_value;
             mem_pc_plus4 <= ex_pc_plus4;
             mem_dest <= ex_dest;
             mem_read <= ex_mem_read;
             mem_write <= ex_mem_write;
-            mem_to_reg <= ex_mem_to_reg;
-            mem_link <= ex_link;
+            mem_result_src <= ex_result_src;
             mem_reg_write <= ex_reg_write;
         end
     end
@@ -73,7 +76,6 @@ module pipeline_backend(
     reg [31:0] mem_data [0:511];
     wire [31:0] mem_word_index = mem_result >> 2;
     wire [31:0] mem_load_data = mem_valid && mem_read ? mem_data[mem_word_index] : 32'b0;
-    wire [31:0] mem_wb_value = mem_link ? mem_pc_plus4 : (mem_to_reg ? mem_load_data : mem_result);
 
     initial $readmemb("datamemory.txt", mem_data);
 
@@ -85,17 +87,27 @@ module pipeline_backend(
     assign out1 = mem_data[500];
     assign out2 = mem_data[501];
 
-    // The MEM/WB register holds the chosen value, destination, and write enable.
+    // MEM/WB carries all three result candidates to the WB multiplexer.
     reg wb_valid, wb_reg_write;
+    reg [31:0] wb_result, wb_load_data, wb_pc_plus4;
+    reg [1:0] wb_result_src;
 
     always @(posedge clk) begin
         wb_valid <= !rst && mem_valid;
         if (!rst && mem_valid) begin
             wb_dest <= mem_dest;
-            wb_data <= mem_wb_value;
+            wb_result <= mem_result;
+            wb_load_data <= mem_load_data;
+            wb_pc_plus4 <= mem_pc_plus4;
+            wb_result_src <= mem_result_src;
             wb_reg_write <= mem_reg_write;
         end
     end
+
+    mux3_to_1 #(.num_bit(32)) ResultMux(
+        .clk(clk), .data1(wb_result), .data2(wb_load_data), .data3(wb_pc_plus4),
+        .sel(wb_result_src), .out(wb_data)
+    );
 
     assign wb_write = !rst && wb_valid && wb_reg_write;
 endmodule
