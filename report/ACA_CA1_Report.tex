@@ -239,6 +239,82 @@ Instruction & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 \\
 Independent instructions can occupy those slots. A NOP is encoded as the zero instruction word, which decodes as \texttt{sll r0, r0, 0}. The register file discards writes to register zero. Separate instruction and data memories allow IF and MEM to access memory in the same cycle.
 
 \newpage
+\subsection*{Part 2 verification environment}
+The testbench, \texttt{Tb\_\allowbreak pipeline\_\allowbreak verification.sv}, instantiates the Part 1 single-cycle core and the five-stage core. Each run installed the same machine words and initialized all 512 data words on both cores. The test programs are written as instruction sequences in the testbench and encoded using the assignment's opcode map. A NOP at address zero keeps reset release free of side effects on the supplied single-cycle PC and register file, which also respond to a change in reset. The PowerShell runner builds and runs the test in a temporary directory because the single-cycle memory module rewrites its data image at startup.
+
+Each program stores 1 in DONE and then enters a terminal loop. Both cores must complete within 512 cycles. We check the result port as each core reaches DONE and observe four more active clock edges after both have finished. The two cores may commit on different cycles, so we compare their ordered register-write traces and their ordered store traces separately. Each register-write entry records the destination and value, and each store entry records the byte address and value. Writes to register zero are excluded from the trace because the register file discards them. We also check all 32 registers and all 512 data words of each core against expected values assigned in the testbench, including unchanged locations. This gives a check against errors in components shared by both cores.
+
+\medskip
+{\small\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\hline
+\textbf{Boundary} & \textbf{Checks around each active rising edge} \\
+\hline
+Fetch and IF/ID & PC increments by four or takes the EX redirect. A valid entry carries the instruction at the previous fetch address and its $PC+4$. \\
+ID/EX & The operands match the two register-file values before the edge. The immediate, instruction fields, destination fields, and decoded controls stay with the same instruction. A redirect invalidates both younger entries. \\
+EX/MEM & A valid EX entry advances with its computed result, original store operand, link address, destination, and memory and writeback controls. \\
+MEM/WB and WB & MEM passes the addressed load word and the other result candidates through the register. A valid write uses the specified ALU, memory, or link value. \\
+\hline
+\end{tabularx}}
+\medskip
+
+The monitor also checks that reset clears the PC and the four valid bits and suppresses redirects and register writes. The memory program requires at least one cycle in which IF successfully captures an instruction while MEM accesses data. Each failure reports the test, cycle, and mismatched field with expected and actual values. A timeout reports the two DONE words.
+
+\subsubsection*{Directed programs}
+{\small\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\hline
+\textbf{Program} & \textbf{Corner cases exercised} \\
+\hline
+Arithmetic and shifts & 32-bit add and subtract wraparound, signed comparisons at both extremes and with equal operands, shift amounts 0 and 31, positive and negative arithmetic right shifts, all three immediate-extension modes, and ALU and load writes to register zero. \\
+Memory and ordering & First and last data words, positive and negative offsets, adjacent stores and loads to the same address, repeated loads, load-to-store dependencies scheduled with three useful instructions, and consecutive writes to one register followed by a read and another write. \\
+Control and flush & Taken and untaken \texttt{beq} and \texttt{bne}, a backward loop, a taken branch with displacement zero, and \texttt{j}, \texttt{jal}, and \texttt{jr}. Wrong-path stores and register writes test both younger slots, and the link and return test whether older effects survive a redirect. \\
+\hline
+\end{tabularx}}
+
+\newpage
+\subsection*{Part 2 verification results}
+The directed programs collectively executed all 21 required mnemonics as well as \texttt{j} and \texttt{jal}. In QuestaSim 2024.1, the three directed programs and both correctly spaced dependency tests produced the expected register and memory images on both cores. Each also produced matching register-write and store traces. The simulator reported zero errors and zero warnings.
+
+\medskip
+{\centering\small\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}lrrrrr@{}}
+\hline
+\textbf{Directed program} & \textbf{Reg. writes} & \textbf{Stores} & \textbf{Redirects} & \textbf{IF/MEM overlap} & \textbf{Cycles} \\
+\hline
+Arithmetic and shifts & 31 & 2 & 0 & 7 & 43 \\
+Memory and ordering & 16 & 7 & 0 & 12 & 34 \\
+Control and flush & 12 & 2 & 7 & 0 & 54 \\
+\hline
+\end{tabular}\par}
+\medskip
+
+The redirect counts exclude the terminal loop. At completion, the arithmetic and memory programs produced \texttt{0xFFFF0000} and \texttt{0xD9B70000}, respectively, at the result port. In the control test, the zero-displacement branch caused a redirect, and its successor executed exactly once after being fetched again. The call at byte address 92 wrote 96 to register 31. The subroutine set register 14 to 315, then \texttt{jr} returned to byte address 96, where the program stored 315. At the call, that same store was initially on the wrong path. Matching store traces confirmed that it executed only after the return. The other wrong-path stores left their sentinel words intact, and the wrong-path register destinations stayed at zero.
+
+\subsubsection*{Measuring the required NOP spacing}
+We ran the same dependency twice at each spacing, first with an ALU instruction and then with a load as the producer. Register 1 initially held 1. The producer replaced it with 7, and after the chosen number of NOPs, \texttt{add r2, r1, r1} used it on both ALU inputs. This made a stale read on one or both inputs observable. The single-cycle reference produced 14 at every spacing.
+
+\medskip
+{\centering\small\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}cccc@{}}
+\hline
+\textbf{Intervening NOPs} & \textbf{Consumer ID cycle} & \textbf{Pipeline with ALU} & \textbf{Pipeline with load} \\
+\hline
+0 & 3 & 2 & 2 \\
+1 & 4 & 2 & 2 \\
+2 & 5 & 2 & 2 \\
+3 & 6 & 14 & 14 \\
+\hline
+\end{tabular}\par}
+\medskip
+
+Cycle numbers in this table are relative to the producer's fetch in cycle 1. The producer writes back at the end of cycle 5. With two NOPs, ID/EX still captures the old values on the same rising edge as writeback. Three NOPs put the read in cycle 6, after the new value is visible. The same boundary applies to both producer types. During the six short-gap controls, the PC continued to advance and the consumer used the stale value on both inputs as expected. In the scheduled memory test, three independent instructions filled the same slots between the load into register 8 and the store that used it.
+
+Across all eleven runs, the stage monitor checked 263 active pipeline edges. The five scheduled runs confirm the final-state requirement for the tested programs. The six short-gap controls verify the expected behavior of this pipeline when the software violates the scheduling rule.
+
+We also checked that the verifier can reject specific faults. In one temporary simulation copy, we disabled the ID/EX invalidation on redirect, and the stage monitor detected a valid entry where it expected a bubble. In another, we flipped the low bit of the result store, and the completion check reported \texttt{0xFFFF0001} instead of \texttt{0xFFFF0000}. Both runs ended with a failure status.
+
+\newpage
 \section*{Part 3. Application program: vector dot product}
 The program in \texttt{dot\_product.asm} computes $\sum_{i=0}^{3} A_i B_i$ for two vectors of signed 32-bit words. The data image contains $A=[1,2,3,4]$ and $B=[5,6,7,8]$. The instruction image uses the opcode map in the supplied controller.
 
