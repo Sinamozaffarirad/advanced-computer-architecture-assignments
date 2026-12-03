@@ -32,7 +32,8 @@ module pipeline_backend(
     output [31:0] out1,
     output [31:0] out2
 );
-    // EX: evaluate the operation, select the destination, and resolve control flow.
+
+    // EX Stage: ALU operands and execution
     wire [31:0] ex_operand_a = ex_a_src ? {27'b0, ex_shamt} : ex_rs_value;
     wire [31:0] ex_operand_b = ex_alu_src ? ex_immediate : ex_rt_value;
     wire [31:0] ex_result;
@@ -43,15 +44,18 @@ module pipeline_backend(
     wire [31:0] ex_jump_target = {ex_pc_plus4[31:28], ex_jump_index, 2'b00};
 
     alu ALU(
-        .data1(ex_operand_a), .data2(ex_operand_b), .alu_op(ex_alu_op),
-        .alu_result(ex_result), .zero_flag(ex_zero)
+        .data1(ex_operand_a),
+        .data2(ex_operand_b),
+        .alu_op(ex_alu_op),
+        .alu_result(ex_result),
+        .zero_flag(ex_zero)
     );
 
-    assign redirect_valid = !rst && ex_valid && (ex_taken || ex_jump != 2'b00);
+    assign redirect_valid = !rst && ex_valid && (ex_taken || (ex_jump != 2'b00));
     assign redirect_pc = ex_jump[1] ? ex_rs_value :
                          ex_jump[0] ? ex_jump_target : ex_branch_target;
 
-    // EX/MEM: keep the address/result, store value, destination, and remaining controls.
+    // EX/MEM Pipeline Registers
     reg mem_valid;
     reg [31:0] mem_result, mem_store_data, mem_pc_plus4;
     reg [4:0] mem_dest;
@@ -59,55 +63,82 @@ module pipeline_backend(
     reg [1:0] mem_result_src;
 
     always @(posedge clk) begin
-        mem_valid <= !rst && ex_valid;
-        if (!rst && ex_valid) begin
-            mem_result <= ex_result;
+        if (rst) begin
+            mem_valid      <= 1'b0;
+            mem_result     <= 32'b0;
+            mem_store_data <= 32'b0;
+            mem_pc_plus4   <= 32'b0;
+            mem_dest       <= 5'b0;
+            mem_read       <= 1'b0;
+            mem_write      <= 1'b0;
+            mem_result_src <= 2'b0;
+            mem_reg_write  <= 1'b0;
+        end else begin
+            mem_valid      <= ex_valid;
+            mem_result     <= ex_result;
             mem_store_data <= ex_rt_value;
-            mem_pc_plus4 <= ex_pc_plus4;
-            mem_dest <= ex_dest;
-            mem_read <= ex_mem_read;
-            mem_write <= ex_mem_write;
+            mem_pc_plus4   <= ex_pc_plus4;
+            mem_dest       <= ex_dest;
+            mem_read       <= ex_mem_read;
+            mem_write      <= ex_mem_write;
             mem_result_src <= ex_result_src;
-            mem_reg_write <= ex_reg_write;
+            mem_reg_write  <= ex_reg_write;
         end
     end
 
-    // MEM: use the Part 1 word layout and binary data initialization format.
+    // MEM Stage: Memory access
     reg [31:0] mem_data [0:511];
     wire [31:0] mem_word_index = mem_result >> 2;
-    wire [31:0] mem_load_data = mem_valid && mem_read ? mem_data[mem_word_index] : 32'b0;
+    wire [31:0] mem_load_data = (mem_valid && mem_read) ? mem_data[mem_word_index] : 32'b0;
 
-    initial $readmemb("datamemory.txt", mem_data);
+    initial begin
+        $readmemb("datamemory.txt", mem_data);
+    end
 
     always @(posedge clk) begin
-        if (!rst && mem_valid && mem_write)
+        if (!rst && mem_valid && mem_write) begin
             mem_data[mem_word_index] <= mem_store_data;
+        end
     end
 
     assign out1 = mem_data[500];
     assign out2 = mem_data[501];
 
-    // MEM/WB carries all three result candidates to the WB multiplexer.
+    // MEM/WB Pipeline Registers
     reg wb_valid, wb_reg_write;
     reg [31:0] wb_result, wb_load_data, wb_pc_plus4;
     reg [1:0] wb_result_src;
 
     always @(posedge clk) begin
-        wb_valid <= !rst && mem_valid;
-        if (!rst && mem_valid) begin
-            wb_dest <= mem_dest;
-            wb_result <= mem_result;
-            wb_load_data <= mem_load_data;
-            wb_pc_plus4 <= mem_pc_plus4;
+        if (rst) begin
+            wb_valid      <= 1'b0;
+            wb_dest       <= 5'b0;
+            wb_result     <= 32'b0;
+            wb_load_data  <= 32'b0;
+            wb_pc_plus4   <= 32'b0;
+            wb_result_src <= 2'b0;
+            wb_reg_write  <= 1'b0;
+        end else begin
+            wb_valid      <= mem_valid;
+            wb_dest       <= mem_dest;
+            wb_result     <= mem_result;
+            wb_load_data  <= mem_load_data;
+            wb_pc_plus4   <= mem_pc_plus4;
             wb_result_src <= mem_result_src;
-            wb_reg_write <= mem_reg_write;
+            wb_reg_write  <= mem_reg_write;
         end
     end
 
+    // WB Stage: Multiplexer selection for write-back data
     mux3_to_1 #(.num_bit(32)) ResultMux(
-        .clk(clk), .data1(wb_result), .data2(wb_load_data), .data3(wb_pc_plus4),
-        .sel(wb_result_src), .out(wb_data)
+        .clk(clk),
+        .data1(wb_result),
+        .data2(wb_load_data),
+        .data3(wb_pc_plus4),
+        .sel(wb_result_src),
+        .out(wb_data)
     );
 
     assign wb_write = !rst && wb_valid && wb_reg_write;
+
 endmodule
