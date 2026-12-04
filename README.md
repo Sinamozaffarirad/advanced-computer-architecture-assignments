@@ -12,8 +12,8 @@ Single-cycle and five-stage pipelined MIPS processors for the University of Tehr
 | --- | --- | --- |
 | 1 — Instructions | [`mips_single_cycle/`](mips_single_cycle/) | Single-cycle processor, shared RTL and `Tb.v`, which checks the required instructions. |
 | 2 — Pipeline | [`mips_pipeline/`](mips_pipeline/) | Five-stage processor. [`verification/`](mips_pipeline/verification/) contains the testbench and runner for stage checks, final-state comparisons, and NOP spacing tests. |
-| 3 — Application | [`part3/`](part3/) | `dot_product.asm` and the instruction and data memory images. |
-| 4 — Automatic checker | [`part3/tb_part3_dot_product.sv`](part3/tb_part3_dot_product.sv) | Runs the pipelined processor and reports PASS or FAIL against a dot product of 70. |
+| 3 — Application | [`Part3_&_Part4/`](Part3_%26_Part4/) | `dot_product.asm` and the instruction and data memory images. |
+| 4 — Automatic checker | [`tb_part3_dot_product.sv`](Part3_%26_Part4/tb_part3_dot_product.sv) | Runs the pipelined processor and reports PASS or FAIL against a dot product of 70. |
 | Report | [`report/`](report/) | Final PDF, LaTeX source, and figures. |
 
 ## Run the checks
@@ -34,9 +34,10 @@ The commands below work in a temporary directory because the single-cycle memory
 
 ```powershell
 $project = (Get-Location).Path
+$application = 'Part3_&_Part4'
 $run = Join-Path ([System.IO.Path]::GetTempPath()) ('aca-ca1-' + [guid]::NewGuid())
 New-Item -ItemType Directory -Path $run | Out-Null
-Copy-Item -LiteralPath 'part3/instructionmemory.txt', 'part3/datamemory.txt' -Destination $run
+Copy-Item -LiteralPath "$application/instructionmemory.txt", "$application/datamemory.txt" -Destination $run
 
 $sources = @(
     'mips_single_cycle/ELMNTS1.v'
@@ -47,7 +48,7 @@ $sources = @(
     'mips_pipeline/pipeline_frontend.v'
     'mips_pipeline/pipeline_backend.v'
     'mips_pipeline/mips_pipeline.v'
-    'part3/tb_part3_dot_product.sv'
+    "$application/tb_part3_dot_product.sv"
 ) | ForEach-Object { Join-Path $project $_ }
 
 Push-Location -LiteralPath $run
@@ -56,7 +57,7 @@ try {
     vlog -sv -work work @sources
     if ($LASTEXITCODE -ne 0) { throw 'QuestaSim compilation failed.' }
     vsim -c -onfinish stop work.Tb -do 'run -all; quit -f'
-    Copy-Item -LiteralPath (Join-Path $project 'part3/datamemory.txt') -Destination . -Force
+    Copy-Item -LiteralPath (Join-Path $project "$application/datamemory.txt") -Destination . -Force
     vsim -c -onfinish stop work.tb_part3_dot_product -do 'run -all; quit -f'
 } finally {
     Pop-Location
