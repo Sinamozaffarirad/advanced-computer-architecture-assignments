@@ -379,6 +379,36 @@ Figure~\ref{fig:part3-terminal} shows the passing run for the assignment vectors
   \label{fig:part4-failure}
 \end{figure}
 
+\newpage
+\section*{Submission structure}
+
+{\small
+\begin{verbatim}
+ACA_CA1_810105218_810105191/
+|-- mips_single_cycle/                    Part 1 and components shared with Part 2
+|   |-- mips.v                            Single-cycle top level
+|   |-- cntrlr.v                          Instruction decoder
+|   |-- datapath.v                        Single-cycle datapath
+|   |-- ELMNTS1.v                         ALU, registers, and memories
+|   `-- Tb.v                              Part 1 instruction testbench
+|-- mips_pipeline/                        Part 2 five-stage processor
+|   |-- mips_pipeline.v                   Pipeline top level
+|   |-- pipeline_frontend.v               Fetch and decode
+|   |-- pipeline_backend.v                Execute, memory access, and writeback
+|   `-- verification/
+|       |-- Tb_pipeline_verification.sv   Stage and final-state checks
+|       `-- verify_pipeline.ps1           QuestaSim runner
+|-- Part3_&_Part4/
+|   |-- dot_product.asm                   Part 3 vector dot-product program
+|   |-- instructionmemory.txt             Encoded Part 3 program
+|   |-- datamemory.txt                    Input vectors and initial data memory
+|   `-- tb_part3_dot_product.sv           Part 4 automatic dot-product check
+`-- report/
+    `-- ACA_CA1_Report.pdf
+\end{verbatim}}
+
+The application test runs with \texttt{Part3\_\&\_Part4/} as the simulator's working directory so the processor can read both memory images by filename.
+
 {\small
 \begin{thebibliography}{9}
 \setlength{\itemsep}{0pt}

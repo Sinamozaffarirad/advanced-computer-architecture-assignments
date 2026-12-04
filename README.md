@@ -1,11 +1,66 @@
-## Part 2 pipeline verification
+# Advanced Computer Architecture — Assignment 1
 
-With QuestaSim (`vlib`, `vlog`, and `vsim`) on `PATH`, run this command from the assignment root in PowerShell.
+Single-cycle and five-stage pipelined MIPS processors for the University of Tehran. The two cores share an instruction decoder. Programs for the pipeline use independent instructions and NOPs to space dependent operations.
+
+**Team:** Sina Mozaffari Rad and Fazel Fallah
+
+[Assignment specification](ACA_CA1.pdf) · [Final report](report/ACA_CA1_Report.pdf)
+
+## Project layout
+
+| Assignment part | Location | Contents |
+| --- | --- | --- |
+| 1 — Instructions | [`mips_single_cycle/`](mips_single_cycle/) | Single-cycle processor, shared RTL and `Tb.v`, which checks the required instructions. |
+| 2 — Pipeline | [`mips_pipeline/`](mips_pipeline/) | Five-stage processor. [`verification/`](mips_pipeline/verification/) contains the testbench and runner for stage checks, final-state comparisons, and NOP spacing tests. |
+| 3 — Application | [`part3/`](part3/) | `dot_product.asm` and the instruction and data memory images. |
+| 4 — Automatic checker | [`part3/tb_part3_dot_product.sv`](part3/tb_part3_dot_product.sv) | Runs the pipelined processor and reports PASS or FAIL against a dot product of 70. |
+| Report | [`report/`](report/) | Final PDF, LaTeX source, and figures. |
+
+## Run the checks
+
+Use PowerShell from the project root with QuestaSim's `vlib`, `vlog`, and `vsim` on `PATH`.
+
+### Part 2 — Pipeline verification
 
 ```powershell
 .\mips_pipeline\verification\verify_pipeline.ps1
 ```
 
-The runner compiles both cores and executes the directed programs in `Tb_pipeline_verification.sv`. It uses temporary memory images because the single-cycle core rewrites `datamemory.txt` at startup. The run passes when it prints `PART 2 VERIFICATION PASS`.
+The runner prints `PART 2 VERIFICATION PASS` when the directed programs, register and memory comparisons, and NOP spacing tests pass.
 
-Five runs check both cores against the same expected architectural state. Six deliberate short-gap runs expect stale register reads in the pipeline. The verifier also checks the pipeline registers at each active clock edge and reports the failing case, cycle, and values on a mismatch.
+### Parts 1, 3, and 4 — Instruction and application checks
+
+The commands below work in a temporary directory because the single-cycle memory model writes its local `datamemory.txt` at startup.
+
+```powershell
+$project = (Get-Location).Path
+$run = Join-Path ([System.IO.Path]::GetTempPath()) ('aca-ca1-' + [guid]::NewGuid())
+New-Item -ItemType Directory -Path $run | Out-Null
+Copy-Item -LiteralPath 'part3/instructionmemory.txt', 'part3/datamemory.txt' -Destination $run
+
+$sources = @(
+    'mips_single_cycle/ELMNTS1.v'
+    'mips_single_cycle/cntrlr.v'
+    'mips_single_cycle/datapath.v'
+    'mips_single_cycle/mips.v'
+    'mips_single_cycle/Tb.v'
+    'mips_pipeline/pipeline_frontend.v'
+    'mips_pipeline/pipeline_backend.v'
+    'mips_pipeline/mips_pipeline.v'
+    'part3/tb_part3_dot_product.sv'
+) | ForEach-Object { Join-Path $project $_ }
+
+Push-Location -LiteralPath $run
+try {
+    vlib work
+    vlog -sv -work work @sources
+    if ($LASTEXITCODE -ne 0) { throw 'QuestaSim compilation failed.' }
+    vsim -c -onfinish stop work.Tb -do 'run -all; quit -f'
+    Copy-Item -LiteralPath (Join-Path $project 'part3/datamemory.txt') -Destination . -Force
+    vsim -c -onfinish stop work.tb_part3_dot_product -do 'run -all; quit -f'
+} finally {
+    Pop-Location
+}
+```
+
+The Part 1 testbench completes 44 comparisons. The dot-product checker expects `out1 = 70` and `out2 = 1` for the supplied vectors. Both cores use the project-specific opcode map in `cntrlr.v`. The instruction image is hexadecimal and the data image is binary.
