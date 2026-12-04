@@ -316,7 +316,7 @@ We also checked that the verifier can reject specific faults. In one temporary s
 
 \newpage
 \section*{Part 3. Application program: vector dot product}
-The program in \texttt{dot\_product.asm} computes $\sum_{i=0}^{3} A_i B_i$ for two vectors of signed 32-bit words. The data image contains $A=[1,2,3,4]$ and $B=[5,6,7,8]$. The instruction image uses the opcode map in the supplied controller.
+The program in \texttt{dot\_product.asm} computes $\sum_{i=0}^{3} A_i B_i$ for two vectors of signed 32-bit words. The data image contains $A=[1,2,3,4]$ and $B=[5,6,7,8]$. The instruction image uses the project-specific opcode map in the Part~1 controller.
 
 \subsection*{Memory layout and completion}
 We placed the inputs in the first eight data words because the supplied materials did not specify input addresses. The result and completion flag use the two existing data-memory outputs. The data image initializes both output words to zero.
