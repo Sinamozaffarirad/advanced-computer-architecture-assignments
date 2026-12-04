@@ -104,7 +104,7 @@ Bits \texttt{[31:26]} hold the opcode. With opcode \texttt{0x00}, the controller
 \end{tabularx}}
 
 \medskip
-The final controller uses the project-specific opcode map above. In the baseline, \texttt{addi}, \texttt{slti}, \texttt{lw}, \texttt{sw}, and \texttt{beq} occupied opcodes \texttt{0x01} through \texttt{0x05}, and \texttt{jr} had its own opcode. Existing machine words must be re-encoded for the final controller. In the final map, \texttt{0x08} is the opcode for \texttt{addi} and also the function code for \texttt{jr} under R-type opcode \texttt{0x00}. The two fields represent different decisions.
+We used the MIPS32 six-bit function codes so instructions that share their low three function bits decode separately, as \texttt{add} (\texttt{0x20}) and \texttt{sll} (\texttt{0x00}) do. This also places \texttt{jr} under R-type opcode \texttt{0x00} with function \texttt{0x08}, where the starter used a separate primary opcode. We adopted the MIPS32 opcodes for \texttt{addi}, \texttt{j}, and \texttt{jal} \cite{mips32}. The other immediate opcodes in the table are specific to this project. Both cores share the resulting map, and programs encoded for the starter must be re-encoded. For example, the starter used opcode \texttt{0x03} for \texttt{lw}, while this implementation uses \texttt{0x0A}.
 
 \newpage
 \subsection*{Operand selection, memory, and writeback}
@@ -240,7 +240,7 @@ Independent instructions can occupy those slots. A NOP is encoded as the zero in
 
 \newpage
 \subsection*{Part 2 verification environment}
-The testbench, \texttt{Tb\_\allowbreak pipeline\_\allowbreak verification.sv}, instantiates the Part 1 single-cycle core and the five-stage core. Each run installed the same machine words and initialized all 512 data words on both cores. The test programs are written as instruction sequences in the testbench and encoded using the assignment's opcode map. A NOP at address zero keeps reset release free of side effects on the supplied single-cycle PC and register file, which also respond to a change in reset. The PowerShell runner builds and runs the test in a temporary directory because the single-cycle memory module rewrites its data image at startup.
+The testbench, \texttt{Tb\_\allowbreak pipeline\_\allowbreak verification.sv}, instantiates the Part 1 single-cycle core and the five-stage core. Each run installs the same machine words and initializes all 512 data words on both cores. The testbench encodes the directed instruction sequences using the assignment's opcode map and places a NOP at address zero. We restricted the single-cycle PC and register file to rising edges of the clock or reset because the starter's sensitivity list also triggered on reset release. The PC and registers retain their reset state until the next rising clock edge. The PowerShell runner builds and runs the test in a temporary directory because the single-cycle memory module rewrites its data image at startup.
 
 Each program stores 1 in DONE and then enters a terminal loop. Both cores must complete within 512 cycles. We check the result port as each core reaches DONE and observe four more active clock edges after both have finished. The two cores may commit on different cycles, so we compare their ordered register-write traces and their ordered store traces separately. Each register-write entry records the destination and value, and each store entry records the byte address and value. Writes to register zero are excluded from the trace because the register file discards them. We also check all 32 registers and all 512 data words of each core against expected values assigned in the testbench, including unchanged locations. This gives a check against errors in components shared by both cores.
 
@@ -358,13 +358,25 @@ Once all four pairs are processed, the program stores the sum at byte address 20
 
 \newpage
 \subsection*{Observed application results}
-The expected result for the assignment vectors is $5+12+21+32=70$. In a separate mixed-sign run, $A=[3,-4,9,-2]$ and $B=[-2,3,0,-5]$ gave $-8$. Both cores produced these values in QuestaSim, with the result visible before DONE was asserted. Figure~\ref{fig:part3-terminal} shows the corresponding simulator log lines in the Windows terminal.
+The expected result for the assignment vectors is $5+12+21+32=70$. In separate development runs, both cores produced 70 for these vectors and $-8$ for the mixed-sign vectors $A=[3,-4,9,-2]$ and $B=[-2,3,0,-5]$. In each run the result was visible before DONE was asserted.
+
+\section*{Part 4. Verification and checking}
+The testbench \texttt{tb\_\allowbreak part3\_\allowbreak dot\_\allowbreak product.sv} runs the pipelined core with the Part 3 instruction and data images. It waits for \texttt{out2} to reach 1, then samples both outputs after five more rising edges. It reports PASS if \texttt{out1} is 70 and \texttt{out2} is still 1. Otherwise it reports FAIL and prints the actual and expected values. If DONE never reaches 1, the testbench stops after $100\,\mu\mathrm{s}$, reports FAIL, and prints both outputs with their expected values.
+
+Figure~\ref{fig:part3-terminal} shows the passing run for the assignment vectors. To exercise the failure path, we changed the first entry of $B$ from 5 to 4 in a test copy of the data image and kept the expected value at 70. Figure~\ref{fig:part4-failure} shows that the checker reported FAIL with an actual result of 69.
 
 \begin{figure}[H]
   \centering
   \includegraphics[width=.94\linewidth]{figures/part3-questasim-results.png}
-  \caption{QuestaSim output for both Part 3 test cases on the single-cycle core (\texttt{pipeline=0}) and the pipelined core (\texttt{pipeline=1}).}
+  \caption{QuestaSim check of the assignment vectors on the pipelined core. The testbench reports a dot product of 70, DONE equal to 1, and PASS.}
   \label{fig:part3-terminal}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=.82\linewidth]{figures/part4-questasim-failure.png}
+  \caption{QuestaSim output after changing the first entry of $B$ to 4. The program completed with DONE equal to 1, and the checker reported FAIL because the result was 69 and the expected value was 70.}
+  \label{fig:part4-failure}
 \end{figure}
 
 {\small
@@ -372,6 +384,7 @@ The expected result for the assignment vectors is $5+12+21+32=70$. In a separate
 \setlength{\itemsep}{0pt}
 \setlength{\parsep}{0pt}
 \bibitem{isa} S. Safari, \textit{MIPS ISA}, Advanced Computer Architecture, University of Tehran, Lecture 002, slides 8, 10--12, and the immediate and branch instruction sections.
+\bibitem{mips32} MIPS Technologies, \textit{MIPS Architecture for Programmers, Volume II-A: The MIPS32 Instruction Set}, rev. 5.04, Tables A.2--A.3, pp. 344--345.
 \bibitem{lecture} S. Safari, \textit{Pipeline -- Basic Concepts}, Advanced Computer Architecture, University of Tehran, Lecture 003, slides 17--19, 43, and 96--103.
 \bibitem{hennessy} J. L. Hennessy and D. A. Patterson, \textit{Computer Architecture: A Quantitative Approach}, 6th ed., Appendix C, Fig. C.19.
 \bibitem{harris} S. L. Harris and D. M. Harris, \textit{Digital Design and Computer Architecture, RISC-V Edition}, Fig. 7.60, p. 452.

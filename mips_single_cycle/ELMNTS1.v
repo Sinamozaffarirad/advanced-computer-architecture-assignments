@@ -74,7 +74,7 @@ module reg_file(input clk,rst,RegWrite,input [4:0] read_reg1,read_reg2,write_reg
 
 	reg [31:0] register[0:31];
 	integer i;
-	always@(posedge clk,rst) begin
+	always @(posedge clk or posedge rst) begin
 		if(rst) begin
 			for(i=0;i<32;i=i+1) register[i]<=32'b0;
 		end
@@ -133,7 +133,7 @@ endmodule
 
 module pc(input clk,rst,input [31:0]in,output reg[31:0]out);
 
-	always @(posedge clk,rst) begin
+	always @(posedge clk or posedge rst) begin
 		if(rst) out<=32'b0;
 		else out<=in;
 	end

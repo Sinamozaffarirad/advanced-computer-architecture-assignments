@@ -48,7 +48,9 @@ module tb_part3_dot_product;
             begin
                 #100000; // Timeout after 100us
                 $display("\n[ERROR] Simulation timed out! Core did not set DONE=1 (out2).");
-                $display("Current out1 = %0d, out2 = %0d", out1, out2);
+                $display("Final out1 (Dot Product Result) : %0d (Expected: 70)", $signed(out1));
+                $display("Final out2 (DONE Flag)          : %0d (Expected: 1)", out2);
+                $display(">>> TEST STATUS: [ FAIL ] <<<");
                 $finish;
             end
         join
