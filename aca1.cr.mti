@@ -1,0 +1,82 @@
+C:/Users/USER/Desktop/pipeline/advanced-computer-architecture-assignments/mips_single_cycle/mips.v {1 {vlog -work work -vopt -stats=none C:/Users/USER/Desktop/pipeline/advanced-computer-architecture-assignments/mips_single_cycle/mips.v
+QuestaSim-64 vlog 2024.1 Compiler 2024.02 Feb  1 2024
+-- Compiling module mips
+
+Top level modules:
+	mips
+
+} {} {}} C:/Users/USER/Desktop/pipeline/advanced-computer-architecture-assignments/mips_single_cycle/cntrlr.v {1 {vlog -work work -vopt -stats=none C:/Users/USER/Desktop/pipeline/advanced-computer-architecture-assignments/mips_single_cycle/cntrlr.v
+QuestaSim-64 vlog 2024.1 Compiler 2024.02 Feb  1 2024
+-- Compiling module controller
+
+Top level modules:
+	controller
+
+} {} {}} C:/Users/USER/Desktop/pipeline/advanced-computer-architecture-assignments/mips_pipeline/pipeline_frontend.v {1 {vlog -work work -vopt -stats=none C:/Users/USER/Desktop/pipeline/advanced-computer-architecture-assignments/mips_pipeline/pipeline_frontend.v
+QuestaSim-64 vlog 2024.1 Compiler 2024.02 Feb  1 2024
+-- Compiling module pipeline_frontend
+
+Top level modules:
+	pipeline_frontend
+
+} {} {}} C:/Users/USER/Desktop/pipeline/advanced-computer-architecture-assignments/mips_pipeline/pipeline_backend.v {1 {vlog -work work -vopt -stats=none C:/Users/USER/Desktop/pipeline/advanced-computer-architecture-assignments/mips_pipeline/pipeline_backend.v
+QuestaSim-64 vlog 2024.1 Compiler 2024.02 Feb  1 2024
+-- Compiling module pipeline_backend
+
+Top level modules:
+	pipeline_backend
+
+} {} {}} C:/Users/USER/Desktop/pipeline/advanced-computer-architecture-assignments/mips_single_cycle/Tb.v {1 {vlog -work work -vopt -stats=none C:/Users/USER/Desktop/pipeline/advanced-computer-architecture-assignments/mips_single_cycle/Tb.v
+QuestaSim-64 vlog 2024.1 Compiler 2024.02 Feb  1 2024
+-- Compiling module Tb
+
+Top level modules:
+	Tb
+
+} {} {}} C:/Users/USER/Desktop/pipeline/advanced-computer-architecture-assignments/mips_pipeline/mips_pipeline.v {1 {vlog -work work -vopt -stats=none C:/Users/USER/Desktop/pipeline/advanced-computer-architecture-assignments/mips_pipeline/mips_pipeline.v
+QuestaSim-64 vlog 2024.1 Compiler 2024.02 Feb  1 2024
+-- Compiling module mips_pipeline
+
+Top level modules:
+	mips_pipeline
+
+} {} {}} C:/Users/USER/Desktop/pipeline/advanced-computer-architecture-assignments/mips_single_cycle/datapath.v {1 {vlog -work work -vopt -stats=none C:/Users/USER/Desktop/pipeline/advanced-computer-architecture-assignments/mips_single_cycle/datapath.v
+QuestaSim-64 vlog 2024.1 Compiler 2024.02 Feb  1 2024
+-- Compiling module data_path
+
+Top level modules:
+	data_path
+
+} {} {}} C:/Users/USER/Desktop/pipeline/advanced-computer-architecture-assignments/tb_part3_dot_product.sv {1 {vlog -work work -vopt -sv -stats=none C:/Users/USER/Desktop/pipeline/advanced-computer-architecture-assignments/tb_part3_dot_product.sv
+QuestaSim-64 vlog 2024.1 Compiler 2024.02 Feb  1 2024
+-- Compiling module tb_part3_dot_product
+
+Top level modules:
+	tb_part3_dot_product
+
+} {} {}} C:/Users/USER/Desktop/pipeline/advanced-computer-architecture-assignments/mips_single_cycle/ELMNTS1.v {1 {vlog -work work -vopt -stats=none C:/Users/USER/Desktop/pipeline/advanced-computer-architecture-assignments/mips_single_cycle/ELMNTS1.v
+QuestaSim-64 vlog 2024.1 Compiler 2024.02 Feb  1 2024
+-- Compiling module mux3_to_1
+-- Compiling module mux2_to_1
+-- Compiling module imm_extender
+-- Compiling module shl2
+-- Compiling module alu
+-- Compiling module adder
+-- Compiling module reg_file
+-- Compiling module inst_memory
+-- Compiling module data_memory
+-- Compiling module pc
+
+Top level modules:
+	mux3_to_1
+	mux2_to_1
+	imm_extender
+	shl2
+	alu
+	adder
+	reg_file
+	inst_memory
+	data_memory
+	pc
+
+} {} {}}

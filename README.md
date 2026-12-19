@@ -1,11 +1,21 @@
-## Part 2 pipeline verification
+# Advanced Computer Architecture — CA2 (Part 1)
 
-With QuestaSim (`vlib`, `vlog`, and `vsim`) on `PATH`, run this command from the assignment root in PowerShell.
+Five-stage pipelined MIPS processor from CA1, prepared as the starting point for
+hardware data-hazard handling (forwarding, load-use stall, flush).
 
-```powershell
-.\mips_pipeline\verification\verify_pipeline.ps1
-```
+## Layout
 
-The runner compiles both cores and executes the directed programs in `Tb_pipeline_verification.sv`. It uses temporary memory images because the single-cycle core rewrites `datamemory.txt` at startup. The run passes when it prints `PART 2 VERIFICATION PASS`.
+| Path | Contents |
+| --- | --- |
+| `mips_pipeline/mips_pipeline.v` | Top level: connects frontend and backend |
+| `mips_pipeline/pipeline_frontend.v` | IF + ID stages, IF/ID and ID/EX registers |
+| `mips_pipeline/pipeline_backend.v` | EX, MEM, WB stages, EX/MEM and MEM/WB registers |
+| `shared/ELMNTS1.v` | Shared RTL: ALU, register file, memories, extenders, muxes |
+| `shared/cntrlr.v` | Shared instruction decoder (project opcode map) |
 
-Five runs check both cores against the same expected architectural state. Six deliberate short-gap runs expect stale register reads in the pipeline. The verifier also checks the pipeline registers at each active clock edge and reports the failing case, cycle, and values on a mismatch.
+## Notes
+
+- Instruction image: `instructionmemory.txt` (hex, one word per line, 256 words).
+- Data image: `datamemory.txt` (binary, 512 words); `out1 = mem_data[500]`, `out2 = mem_data[501]`.
+- The pipeline currently assumes software-inserted NOPs; there is no forwarding,
+  stall, or flush logic yet.

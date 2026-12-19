@@ -1,7 +1,5 @@
-Set-Content -Path .gitignore -Value @'
-.vscode/
+﻿.vscode/
 work/
 transcript
 *.wlf
 *.log
-'@
