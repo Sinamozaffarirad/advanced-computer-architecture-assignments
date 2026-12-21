@@ -1,5 +1,37 @@
-﻿.vscode/
+﻿
+
+# ---- QuestaSim / ModelSim ----
 work/
-transcript
+verification/work/
 *.wlf
+*.vstf
+*.mpf
+*.mti
+transcript
+modelsim.ini
+vsim.wlf
+vsim_stacktrace.vstf
+wlf*
+*.ucdb
 *.log
+*.jou
+*.do.bak
+vsim_*.log
+
+# ---- Icarus Verilog ----
+sim
+sim.exe
+*.vvp
+*.vcd
+*.fst
+*.lxt
+*.lxt2
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*~
+.vscode/
+.idea/

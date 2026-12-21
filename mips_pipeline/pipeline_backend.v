@@ -10,6 +10,7 @@ module pipeline_backend(
     input [31:0] ex_immediate,
     input [25:0] ex_jump_index,
     input [4:0] ex_shamt,
+    input [4:0] ex_rs,
     input [4:0] ex_rt,
     input [4:0] ex_rd,
     input [1:0] ex_reg_dst,
@@ -33,9 +34,12 @@ module pipeline_backend(
     output [31:0] out2
 );
 
+    // Forwarded operands (driven by the forwarding muxes further below)
+    wire [31:0] ex_rs_forwarded, ex_rt_forwarded;
+
     // EX Stage: ALU operands and execution
-    wire [31:0] ex_operand_a = ex_a_src ? {27'b0, ex_shamt} : ex_rs_value;
-    wire [31:0] ex_operand_b = ex_alu_src ? ex_immediate : ex_rt_value;
+    wire [31:0] ex_operand_a = ex_a_src ? {27'b0, ex_shamt} : ex_rs_forwarded;
+    wire [31:0] ex_operand_b = ex_alu_src ? ex_immediate : ex_rt_forwarded;
     wire [31:0] ex_result;
     wire ex_zero;
     wire [4:0] ex_dest = ex_reg_dst[1] ? 5'd31 : (ex_reg_dst[0] ? ex_rd : ex_rt);
@@ -52,7 +56,7 @@ module pipeline_backend(
     );
 
     assign redirect_valid = !rst && ex_valid && (ex_taken || (ex_jump != 2'b00));
-    assign redirect_pc = ex_jump[1] ? ex_rs_value :
+    assign redirect_pc = ex_jump[1] ? ex_rs_forwarded :
                          ex_jump[0] ? ex_jump_target : ex_branch_target;
 
     // EX/MEM Pipeline Registers
@@ -76,7 +80,7 @@ module pipeline_backend(
         end else begin
             mem_valid      <= ex_valid;
             mem_result     <= ex_result;
-            mem_store_data <= ex_rt_value;
+            mem_store_data <= ex_rt_forwarded;
             mem_pc_plus4   <= ex_pc_plus4;
             mem_dest       <= ex_dest;
             mem_read       <= ex_mem_read;
@@ -108,6 +112,26 @@ module pipeline_backend(
     reg wb_valid, wb_reg_write;
     reg [31:0] wb_result, wb_load_data, wb_pc_plus4;
     reg [1:0] wb_result_src;
+
+    // Forwarding unit: selects the newest value for each ALU operand
+    wire [1:0] forward_a, forward_b;
+    forwarding_unit Forward(
+        .ex_rs(ex_rs),
+        .ex_rt(ex_rt),
+        .mem_dest(mem_dest),
+        .mem_reg_write(mem_reg_write),
+        .mem_valid(mem_valid),
+        .wb_dest(wb_dest),
+        .wb_reg_write(wb_reg_write),
+        .wb_valid(wb_valid),
+        .forward_a(forward_a),
+        .forward_b(forward_b)
+    );
+
+    assign ex_rs_forwarded = (forward_a == 2'b10) ? mem_result :
+                             (forward_a == 2'b01) ? wb_data    : ex_rs_value;
+    assign ex_rt_forwarded = (forward_b == 2'b10) ? mem_result :
+                             (forward_b == 2'b01) ? wb_data    : ex_rt_value;
 
     always @(posedge clk) begin
         if (rst) begin

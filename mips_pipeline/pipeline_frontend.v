@@ -15,6 +15,7 @@ module pipeline_frontend(
     output reg [31:0] ex_immediate,
     output reg [25:0] ex_jump_index,
     output reg [4:0] ex_shamt,
+    output reg [4:0] ex_rs,
     output reg [4:0] ex_rt,
     output reg [4:0] ex_rd,
     output reg [1:0] ex_reg_dst,
@@ -36,6 +37,7 @@ module pipeline_frontend(
     wire [31:0] instruction;
     reg [31:0] id_instruction, id_pc_plus4;
     reg id_valid;
+    wire stall;   // declared here: used by the IF/ID always block below
 
     inst_memory InstMem(
         .clk(clk),
@@ -55,6 +57,12 @@ module pipeline_frontend(
             id_valid     <= 1'b0;
             id_instruction <= 32'b0;
             id_pc_plus4  <= 32'b0;
+        end else if (stall) begin
+            // Freeze PC and IF/ID; a bubble is inserted into ID/EX below
+            pc             <= pc;
+            id_valid       <= id_valid;
+            id_instruction <= id_instruction;
+            id_pc_plus4    <= id_pc_plus4;
         end else begin
             pc           <= pc_plus4;
             id_valid     <= 1'b1;
@@ -72,6 +80,18 @@ module pipeline_frontend(
     wire [3:0] id_alu_op;
     wire id_link, id_reg_write, id_alu_src, id_a_src;
     wire id_branch, id_branch_not_equal, id_mem_read, id_mem_write, id_mem_to_reg;
+
+    // Load-use hazard detection (instruction in EX is a load used by ID)
+    hazard_detection_unit HazardDetect(
+        .ex_mem_read(ex_mem_read),
+        .ex_valid(ex_valid),
+        .ex_rt(ex_rt),
+        .id_rs(id_rs),
+        .id_rt(id_rt),
+        .id_valid(id_valid),
+        .redirect_valid(redirect_valid),
+        .stall(stall)
+    );
 
     controller CU(
         .clk(clk),
@@ -93,6 +113,10 @@ module pipeline_frontend(
         .AluOperation(id_alu_op)
     );
 
+    // Register fetch with WB->ID bypass: the value being written back in this
+    // very cycle is not yet visible in the register file (write happens on the
+    // clock edge), so it is forwarded directly to the decode stage.
+    wire [31:0] rf_read_data1, rf_read_data2;
     reg_file RegFile(
         .clk(clk),
         .rst(rst),
@@ -101,9 +125,12 @@ module pipeline_frontend(
         .read_reg2(id_rt),
         .write_reg(wb_dest),
         .write_data(wb_data),
-        .read_data1(id_rs_value),
-        .read_data2(id_rt_value)
+        .read_data1(rf_read_data1),
+        .read_data2(rf_read_data2)
     );
+
+    assign id_rs_value = (wb_write && wb_dest != 5'd0 && wb_dest == id_rs) ? wb_data : rf_read_data1;
+    assign id_rt_value = (wb_write && wb_dest != 5'd0 && wb_dest == id_rt) ? wb_data : rf_read_data2;
 
     imm_extender ImmExt(
         .imm(id_instruction[15:0]),
@@ -113,7 +140,7 @@ module pipeline_frontend(
 
     // ID/EX Pipeline Registers
     always @(posedge clk) begin
-        if (rst || redirect_valid || !id_valid) begin
+        if (rst || redirect_valid || stall || !id_valid) begin
             ex_valid            <= 1'b0;
             ex_pc_plus4         <= 32'b0;
             ex_rs_value         <= 32'b0;
@@ -121,6 +148,7 @@ module pipeline_frontend(
             ex_immediate        <= 32'b0;
             ex_jump_index       <= 26'b0;
             ex_shamt            <= 5'b0;
+            ex_rs               <= 5'b0;
             ex_rt               <= 5'b0;
             ex_rd               <= 5'b0;
             ex_reg_dst          <= 2'b0;
@@ -142,6 +170,7 @@ module pipeline_frontend(
             ex_immediate        <= id_immediate;
             ex_jump_index       <= id_instruction[25:0];
             ex_shamt            <= id_instruction[10:6];
+            ex_rs               <= id_rs;
             ex_rt               <= id_rt;
             ex_rd               <= id_rd;
             ex_reg_dst          <= id_reg_dst;
