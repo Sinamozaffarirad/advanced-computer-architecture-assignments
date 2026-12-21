@@ -204,7 +204,7 @@ We repeated the program with \texttt{+warm}. Reset still clears all four valid b
 The hit at PC 20 puts \texttt{slt} in ID while the load is in EX. At cycle 22 the PC stays at 24 and the comparison waits one cycle. At cycle 24, the forwarding unit selects the value 5 from MEM/WB for register 13. The remaining seven iterations have the same conflicts as before. Both simulations gave $22$ at \texttt{out1} and $1$ at \texttt{out2}.
 
 \subsection*{Running the testbench}
-We ran both cases from the repository root, where the simulator can read the two memory files.
+We ran both simulations from the folder containing \texttt{instructionmemory.txt} and \texttt{datamemory.txt}.
 
 {\small
 \begin{verbatim}
