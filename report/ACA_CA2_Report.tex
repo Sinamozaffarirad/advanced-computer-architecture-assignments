@@ -1,0 +1,224 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[hmargin=22mm,vmargin=18mm]{geometry}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage{tabularx}
+\usepackage{url}
+\definecolor{phaseblue}{RGB}{13,46,99}
+\definecolor{nopred}{RGB}{178,29,39}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\graphicspath{{./}{report/}}
+
+\begin{document}
+\noindent
+\begin{minipage}[c]{0.13\textwidth}
+  \includegraphics[width=\linewidth]{university_logo.png}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.70\textwidth}
+  \centering
+  {\large\bfseries University of Tehran}\\[2pt]
+  {\bfseries Department of Electrical and Computer Engineering}\\[2pt]
+  {\bfseries Course: Advanced Computer Architecture}\\[2pt]
+  {\itshape Instructor: Dr. Saeed Safari}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.14\textwidth}
+  \includegraphics[width=\linewidth]{department_logo.png}
+\end{minipage}
+
+\vspace{3pt}
+{\color{phaseblue}\hrule height 1pt}
+\begin{center}
+  {\Large\bfseries\color{phaseblue} Computer Assignment 2}\\[4pt]
+  {\large\itshape Hazard Handling and Instruction Cache in a Five-Stage MIPS Pipeline}
+\end{center}
+\begin{tabularx}{\linewidth}{@{}XX@{}}
+  \textbf{Sina Mozaffari Rad} & \textbf{Fazel Fallah} \\
+  Student ID: 810105218 & Student ID: 810105191
+\end{tabularx}
+
+\section*{Part 1. Data hazards and verification}
+The loop in \texttt{prog.asm} has two consecutive dependencies. The \texttt{slt} instruction needs the word just loaded by \texttt{lw}, and \texttt{bne} needs the result of \texttt{slt}. We ran this loop without software NOPs on the five-stage MIPS pipeline.
+
+\subsection*{Forwarding, stalling and flushing}
+For each source in EX, the forwarding unit checks EX/MEM before MEM/WB so that the newest result has priority. It ignores invalid entries, instructions that do not write a register and writes to register zero. The forwarded \texttt{rt} value also supplies store data. In ID, a read of the register being written in WB takes the writeback value directly.
+
+A load in EX has only calculated its address. If its nonzero destination matches \texttt{rs} or \texttt{rt} in ID, the hazard detector holds the PC and IF/ID for one cycle and inserts a bubble in ID/EX. The load continues to MEM. When the dependent instruction reaches EX, it can use the word from MEM/WB~\cite{pipeline}.
+
+A taken branch or jump in EX has priority over a stall. It loads the target PC and clears the valid bits of IF/ID and ID/EX. For example, on reading $-2$, the branch at address 24 skips the addition at 28 and continues at 32.
+
+\subsection*{Array program and simulation results}
+The first eight data words are $[5,-2,8,-4,3,0,-1,6]$. The code compares each element with zero using \texttt{slt} and skips negative values. On the sixth iteration the code adds zero. A strict $x>0$ test would skip this addition. The expected result is $5+8+3+6=22$.
+
+We regenerated the image with \texttt{gen\_mem.cjs}, which runs \texttt{mips-assembler} and remaps opcodes for \texttt{cntrlr.v}. All 15 instructions matched. These are selected lines from \texttt{tb.v} in QuestaSim 2024.1.
+
+{\small
+\begin{verbatim}
+# t=66 STALL  id_inst=01a0702a
+# t=86 FWD a=01 b=00 rs=13 rt=0 memres=0 wbdata=5
+# t=96 FWD a=10 b=00 rs=14 rt=0 memres=0 wbdata=0
+# t=196 REDIRECT -> pc=32
+# t=196 FWD a=10 b=00 rs=14 rt=0 memres=1 wbdata=0
+# t=886 STORE addr=2000 data=22
+# t=906 STORE addr=2004 data=1
+# out1=22 out2=1
+\end{verbatim}}
+
+At 66 ns, \texttt{slt} waits for register 13. At 86 ns, \texttt{a=01} selects 5 from MEM/WB. At 96 ns, \texttt{a=10} sends the comparison result from EX/MEM to \texttt{bne}. We counted eight stalls and 25 forwarding events. All ten directed tests in \texttt{Tb\_part1\_verification.sv} also passed.
+
+\newpage
+\section*{Part 2. Instruction cache and instruction memory}
+We kept \texttt{mips\_pipeline} for the Part 1 tests. In \texttt{mips\_pipeline\_cached}, the fetch stage sends the PC to the instruction cache. Only the cache requests words from instruction memory. Both versions use the same decoder, hazard detector, forwarding unit and backend. The data memory still contains 512 words of 32 bits each.
+
+\subsection*{2.1 Instruction memory}
+The array in \texttt{instruction\_memory.v} starts at byte address 0. Its depth is set by the parameter \texttt{DEPTH}, which defaults to 256 words. We use \texttt{\$readmemh} to read \texttt{instructionmemory.txt}, with one eight-digit hexadecimal word per line. The first 15 words hold the program and the remaining 241 words are zero.
+
+The memory uses address bits $[31:2]$ as the word index. The last aligned address is $4(256-1)=1020$. A request outside the array returns zero after the same two cycles. We compare the full word index with \texttt{DEPTH} before reading the array so that address 1024 cannot wrap around to word 0.
+
+\medskip
+{\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\hline
+\textbf{Rising edge} & \textbf{First fetch after reset} \\
+\hline
+1 & Both \texttt{req\_valid} and \texttt{req\_ready} are high. Memory saves word index 0 and sets the counter to 2. \\
+2 & The counter changes from 2 to 1. Memory keeps \texttt{req\_ready} low. \\
+3 & The counter reaches 0. Memory asserts \texttt{resp\_valid} and places \texttt{20080000} on the data output just after this edge. \\
+4 & The cache samples the response, fills line 0 and passes the word to IF/ID on the same edge. The PC advances to 4. \\
+\hline
+\end{tabularx}}
+
+\medskip
+The cache always takes the response, so a one-cycle valid pulse is sufficient. The memory accepts no other request while the counter is running or the response is valid.
+
+\subsection*{2.2 Direct-mapped instruction cache}
+Each of the four lines holds a valid bit, a tag and one 32-bit instruction. Reset clears all four valid bits. We used the tag and index split from Lecture 004~\cite{cache} with a four-byte block.
+
+\medskip
+{\centering\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}lll@{}}
+\hline
+\textbf{Tag} & \textbf{Line index} & \textbf{Byte offset} \\
+\hline
+\texttt{PC[31:4]} (28 bits) & \texttt{PC[3:2]} (2 bits) & \texttt{PC[1:0]} (2 bits) \\
+\hline
+\end{tabular}\par}
+\medskip
+
+On a hit, the selected line is valid and its tag matches the PC. The cache asserts \texttt{resp\_valid} and returns the instruction in the same cycle. On a miss, the cache saves the request address in \texttt{miss\_addr} when memory accepts it. The \texttt{pending} bit prevents a second request. The returning word updates the tag, data and valid bit using the saved address.
+
+\subsection*{2.3 Pipeline control during a miss}
+A cache miss and a load-use stall both hold the PC, but they have different effects on ID. During a stall, the dependent instruction must stay in IF/ID. During a miss, the instruction already in ID can move to EX, so we clear \texttt{id\_valid} on the next edge. Holding that instruction in ID would execute it twice.
+
+A redirect can change the PC while memory is busy. We still fill the line for the old address, but pass the response to IF/ID only if the saved address matches the current PC and fetch is enabled. A redirect disables fetch on its own cycle. EX, MEM and WB keep running throughout the miss.
+
+\newpage
+\section*{Part 3. Cache integration verification}
+We used the same program and data as in Part 1. Starting with the first rising edge after reset, \texttt{Tb\_part3\_verification.sv} checks the PC and IF/ID valid bit every cycle. It also compares each accepted instruction with the word at that address in instruction memory.
+
+\subsection*{A taken branch during a miss}
+The store at address 44 comes right after the loop. If it executes before the last iteration, it writes a partial sum. We followed its first fetch in the simulation log.
+
+{\small
+\begin{verbatim}
+# c=44 FILL pc=40 inst=3540fff9
+# c=45 MISS pc=44
+# c=46 BRANCH pc=40 target=16 pending=44
+# c=48 DROP addr=44 pc=16
+# c=49 MISS pc=16
+# c=52 FILL pc=16 inst=290d0000
+\end{verbatim}}
+
+At cycle 45, IF requested the store while the branch at 40 was in ID. One cycle later, the branch reached EX with seven elements left and redirected the PC to 16. At cycle 48, the cache filled line 3 for address 44. The \texttt{DROP} message shows that the store did not enter IF/ID. The next accepted instruction was the load at 16.
+
+For the second element, $-2$, the branch at 24 skipped the addition at 28. Again, the response arrived after the PC had changed.
+
+{\small
+\begin{verbatim}
+# c=61 MISS pc=28
+# c=62 BRANCH pc=24 target=32 pending=28
+# c=64 DROP addr=28 pc=32
+# c=65 MISS pc=32
+# c=68 FILL pc=32 inst=21080004
+\end{verbatim}}
+
+\subsection*{Final stores and the first hit}
+On the last iteration the counter reached zero. The branch at 40 fell through and the pipeline accepted the store at 44.
+
+{\small
+\begin{verbatim}
+# c=272 FILL pc=44 inst=2d2c0000
+# c=273 MISS pc=48
+# c=275 STORE addr=2000 data=22
+# c=276 FILL pc=48 inst=200f0001
+# c=283 STORE addr=2004 data=1
+# c=284 FILL pc=56 inst=3000ffff
+# c=285 MISS pc=60
+# c=286 BRANCH pc=56 target=56 pending=60
+# c=288 DROP addr=60 pc=56
+# c=289 HIT pc=56 inst=3000ffff
+# hits=1 misses=72 drops=11 stalls=0 forwards=0
+# PART 3 VERIFICATION PASS out1=22 out2=1
+\end{verbatim}}
+
+The store wrote 22 to word 500 in cycle 275, one cycle before the fetch at 48 completed. This shows that the miss did not stop the memory stage. The second store wrote 1 to word 501. We let the branch at 56 repeat once. Its word was still in line 2, so the fetch in cycle 289 was a hit.
+
+Of the 11 discarded responses, seven followed the loop branch, three followed branches over the addition and one followed the final branch. Only the two expected stores reached memory.
+
+\newpage
+\subsection*{Why the cold run had no load-use stalls}
+We saw one stall per element in Part 1 and none in the cold run. To find the reason, we grouped the instructions by cache line. The numbers below are byte addresses.
+
+\medskip
+{\centering\renewcommand{\arraystretch}{1.18}
+\begin{tabular}{@{}cll@{}}
+\hline
+\textbf{Line} & \textbf{Tag 1} & \textbf{Tag 2} \\
+\hline
+0 & 16 \quad \texttt{lw} (array element) & 32 \quad \texttt{addi} (pointer) \\
+1 & 20 \quad \texttt{slt} (sign test) & 36 \quad \texttt{addi} (counter) \\
+2 & 24 \quad \texttt{bne} (skip addition) & 40 \quad \texttt{bne} (repeat loop) \\
+3 & 28 \quad \texttt{add} (sum) & 44 \quad \texttt{sw} (result) \\
+\hline
+\end{tabular}\par}
+\medskip
+
+The counter update at 36 replaces the comparison at 20 in every iteration. When the loop starts again, fetching \texttt{slt} takes long enough for \texttt{lw} to write back. The two instructions are adjacent in the file, but they no longer reach EX and ID together. The same conflicts explain why the first hit occurs only in the final branch loop.
+
+\subsection*{Load-use check with the comparison cached}
+We repeated the program with \texttt{+warm}. Reset still clears all four valid bits. Just before the first load request, the testbench copies word 5 of instruction memory into line 1 and sets its tag and valid bit. This is the only line the testbench writes.
+
+{\small
+\begin{verbatim}
+# WARM: slt at PC 20 in line 1
+# c=20 FILL pc=16 inst=290d0000
+# c=21 HIT pc=20 inst=01a0702a
+# c=22 STALL pc=24 id_inst=01a0702a
+# c=23 MISS pc=24
+# c=24 FWD a=01 b=00 rs=13 wbdata=5
+# hits=2 misses=71 drops=11 stalls=1 forwards=1
+# PART 3 VERIFICATION PASS out1=22 out2=1
+\end{verbatim}}
+
+The hit at PC 20 puts \texttt{slt} in ID while the load is in EX. At cycle 22 the PC stays at 24 and the comparison waits one cycle. At cycle 24, the forwarding unit selects the value 5 from MEM/WB for register 13. The remaining seven iterations have the same conflicts as before. Both simulations gave $22$ at \texttt{out1} and $1$ at \texttt{out2}.
+
+\subsection*{Running the testbench}
+We ran both cases from the repository root, where the simulator can read the two memory files.
+
+{\small
+\begin{verbatim}
+vlib work
+vlog -sv mips_pipeline/*.v shared/*.v verification/Tb_part3_verification.sv
+vsim -c work.Tb_part3_verification -do "run -all; quit -f"
+vsim -c work.Tb_part3_verification +warm -do "run -all; quit -f"
+\end{verbatim}}
+
+{\small
+\begin{thebibliography}{9}
+\setlength{\itemsep}{0pt}
+\setlength{\parsep}{0pt}
+\bibitem{pipeline} S. Safari, \textit{Pipeline -- Basic Concepts}, Advanced Computer Architecture, University of Tehran, Lecture 003, slides 52--57, 66--79 and 96--101.
+\bibitem{cache} S. Safari, \textit{Memory Hierarchy -- Basic Concepts}, Advanced Computer Architecture, University of Tehran, Lecture 004, slides 23--25.
+\end{thebibliography}}
+\end{document}
