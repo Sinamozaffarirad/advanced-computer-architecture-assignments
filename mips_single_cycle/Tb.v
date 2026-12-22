@@ -125,48 +125,48 @@ module Tb;
 
         itype(40, 6'b001000, 1, 2, 16'hffe5,
               32'd643, 32'd616, "addi sign extend");
-        itype(44, 6'b001001, 1, 2, 16'hffe9,
+        itype(44, 6'b001010, 1, 2, 16'hffe9,
               32'd183, 32'd0, "slti signed");
 
         // (124 - 16) / 4 = word 27.
         uut.DP.data_mem.mem_data[27] = 32'h72d8a61b;
         uut.DP.RegFile.register[1] = 32'd124;
-        step(48, {6'b001010, 5'd1, 5'd2, 16'hfff0}, 52, "lw negative offset");
+        step(48, {6'b100011, 5'd1, 5'd2, 16'hfff0}, 52, "lw negative offset");
         regcheck("lw word 27", 2, 32'h72d8a61b);
 
         // (140 + 28) / 4 = word 42.
         uut.DP.RegFile.register[1] = 32'd140;
         uut.DP.RegFile.register[2] = 32'hb63e570c;
-        step(52, {6'b001011, 5'd1, 5'd2, 16'd28}, 56, "sw positive offset");
+        step(52, {6'b101011, 5'd1, 5'd2, 16'd28}, 56, "sw positive offset");
         report("sw word 42", 32'hb63e570c, uut.DP.data_mem.mem_data[42]);
 
-        itype(56, 6'b001110, 1, 2, 16'h9b72,
+        itype(56, 6'b001100, 1, 2, 16'h9b72,
               32'hb3425ee9, 32'h00001a60, "andi zero extend");
-        itype(60, 6'b001111, 1, 2, 16'hb891,
+        itype(60, 6'b001101, 1, 2, 16'hb891,
               32'h468b0c25, 32'h468bbcb5, "ori zero extend");
-        itype(64, 6'b010000, 1, 2, 16'hd67b,
+        itype(64, 6'b001110, 1, 2, 16'hd67b,
               32'h63b4a29d, 32'h63b474e6, "xori zero extend");
-        itype(68, 6'b010001, 0, 2, 16'h9e53,
+        itype(68, 6'b001111, 0, 2, 16'h9e53,
               32'd0, 32'h9e530000, "lui");
 
         uut.DP.RegFile.register[1] = 32'h91d07cb6;
         uut.DP.RegFile.register[2] = 32'h91d07cb6;
-        step(72, {6'b001100, 5'd1, 5'd2, 16'd9}, 112, "beq taken");
+        step(72, {6'b000100, 5'd1, 5'd2, 16'd9}, 112, "beq taken");
 
         uut.DP.RegFile.register[1] = 32'd619;
         uut.DP.RegFile.register[2] = 32'd614;
-        step(84, {6'b001100, 5'd1, 5'd2, 16'd7}, 88, "beq not taken");
+        step(84, {6'b000100, 5'd1, 5'd2, 16'd7}, 88, "beq not taken");
 
         uut.DP.RegFile.register[1] = -32'sd83;
         uut.DP.RegFile.register[2] = 32'd247;
-        step(88, {6'b001101, 5'd1, 5'd2, 16'hfffb}, 72, "bne taken negative");
+        step(88, {6'b000101, 5'd1, 5'd2, 16'hfffb}, 72, "bne taken negative");
 
         uut.DP.RegFile.register[1] = 32'h582dc3a9;
         uut.DP.RegFile.register[2] = 32'h582dc3a9;
-        step(84, {6'b001101, 5'd1, 5'd2, 16'd6}, 88, "bne not taken");
+        step(84, {6'b000101, 5'd1, 5'd2, 16'd6}, 88, "bne not taken");
 
-        step(92, {6'b000010, 26'd43}, 172, "j target");
-        step(172, {6'b000011, 26'd61}, 244, "jal target");
+        step(92, {6'b000010, 26'd19}, 172, "j target");
+        step(172, {6'b000011, 26'd17}, 244, "jal target");
         regcheck("jal link r31", 31, 176);
 
         uut.DP.RegFile.register[4] = 32'd332;

@@ -106,7 +106,8 @@ module data_path(
         .sel(branch_taken), .out(out_branch)
     );
 
-    assign jump_target = {pc_adder[31:28], instruction[25:0], 2'b00};
+    // Waterloo J/JAL use a signed word displacement from PC+4.
+    assign jump_target = pc_adder + {{4{instruction[25]}}, instruction[25:0], 2'b00};
 
     mux3_to_1 #(.num_bit(32)) mux3_jmp(
         .clk(clk), .data1(out_branch), .data2(jump_target),

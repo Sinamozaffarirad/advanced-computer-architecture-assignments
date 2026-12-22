@@ -5,10 +5,10 @@ module Tb_pipeline_verification;
     localparam int ResultWord = 500, DoneWord = 501;
     localparam logic [31:0] StaleSum = 32'd2, FreshSum = 32'd14;
 
-    // Encodings from the assignment controller. Keep expected values independent of the RTL.
-    localparam logic [5:0] ADDI = 6'h08, SLTI = 6'h09, LW = 6'h0a, SW = 6'h0b,
-                           BEQ = 6'h0c, BNE = 6'h0d, ANDI = 6'h0e, ORI = 6'h0f,
-                           XORI = 6'h10, LUI = 6'h11, J = 6'h02, JAL = 6'h03;
+    // Waterloo opcodes and the MIPS32 LUI opcode, independent of the RTL decoder.
+    localparam logic [5:0] ADDI = 6'h08, SLTI = 6'h0a, LW = 6'h23, SW = 6'h2b,
+                           BEQ = 6'h04, BNE = 6'h05, ANDI = 6'h0c, ORI = 6'h0d,
+                           XORI = 6'h0e, LUI = 6'h0f, J = 6'h02, JAL = 6'h03;
     localparam logic [5:0] ADD = 6'h20, SUB = 6'h22, AND_FN = 6'h24, OR_FN = 6'h25,
                            XOR_FN = 6'h26, NOR_FN = 6'h27, SLT = 6'h2a,
                            SLL = 6'h00, SRL = 6'h02, SRA = 6'h03, JR = 6'h08;
@@ -88,7 +88,9 @@ module Tb_pipeline_verification;
     endtask
 
     task automatic jump(input logic [5:0] op, input int target_word);
-        emit({op, target_word[25:0]});
+        int offset;
+        offset = target_word - cursor - 1;
+        emit({op, offset[25:0]});
     endtask
 
     task automatic nops(input int count);
@@ -324,7 +326,7 @@ module Tb_pipeline_verification;
             check("ID/EX operands", {pipe.ex_rs_value, pipe.ex_rt_value, pipe.ex_immediate},
                   {rs_value, rt_value, immediate});
             check("ID/EX instruction fields",
-                  {pipe.ex_pc_plus4, pipe.ex_jump_index, pipe.ex_rt, pipe.ex_rd, pipe.ex_shamt},
+                  {pipe.ex_pc_plus4, pipe.ex_jump_offset, pipe.ex_rt, pipe.ex_rd, pipe.ex_shamt},
                   {id_pc_plus4, id_instruction[25:0], id_instruction[20:16],
                    id_instruction[15:11], id_instruction[10:6]});
             check("ID/EX controls",
