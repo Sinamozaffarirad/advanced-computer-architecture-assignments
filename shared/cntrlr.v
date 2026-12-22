@@ -1,17 +1,18 @@
+// Waterloo MIPS encodings. LUI uses the MIPS32 Load Upper Immediate opcode.
 `define RT     6'b000000
 `define addi   6'b001000
-`define slti   6'b001001
-`define lw     6'b001010
-`define sw     6'b001011
-`define beq    6'b001100
-`define bne    6'b001101
-`define andi   6'b001110
-`define ori    6'b001111
-`define xori   6'b010000
-`define lui    6'b010001
+`define slti   6'b001010
+`define lw     6'b100011
+`define sw     6'b101011
+`define beq    6'b000100
+`define bne    6'b000101
+`define andi   6'b001100
+`define ori    6'b001101
+`define xori   6'b001110
+`define lui    6'b001111
 `define j      6'b000010
 `define jal    6'b000011
-`define jr     6'b001000  // Function code or opcode mapping
+`define jr     6'b001000  // R-type function code
 
 module controller(
 	clk,
@@ -66,7 +67,7 @@ module controller(
 						AluOperation = 4'b1001;
 						ASrc = 1;
 					end
-					6'b001000: begin                   // jr (func code match)
+					`jr: begin
 						Regwrite = 0;                  // jr does not write to registers
 						Jmp = 2'b10;
 					end

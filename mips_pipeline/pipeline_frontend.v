@@ -13,7 +13,7 @@ module pipeline_frontend(
     output reg [31:0] ex_rs_value,
     output reg [31:0] ex_rt_value,
     output reg [31:0] ex_immediate,
-    output reg [25:0] ex_jump_index,
+    output reg [25:0] ex_jump_offset,
     output reg [4:0] ex_shamt,
     output reg [4:0] ex_rs,
     output reg [4:0] ex_rt,
@@ -146,7 +146,7 @@ module pipeline_frontend(
             ex_rs_value         <= 32'b0;
             ex_rt_value         <= 32'b0;
             ex_immediate        <= 32'b0;
-            ex_jump_index       <= 26'b0;
+            ex_jump_offset      <= 26'b0;
             ex_shamt            <= 5'b0;
             ex_rs               <= 5'b0;
             ex_rt               <= 5'b0;
@@ -168,7 +168,7 @@ module pipeline_frontend(
             ex_rs_value         <= id_rs_value;
             ex_rt_value         <= id_rt_value;
             ex_immediate        <= id_immediate;
-            ex_jump_index       <= id_instruction[25:0];
+            ex_jump_offset      <= id_instruction[25:0];
             ex_shamt            <= id_instruction[10:6];
             ex_rs               <= id_rs;
             ex_rt               <= id_rt;

@@ -26,8 +26,8 @@ module Tb_part1_verification;
     localparam int ResultWord = 500, DoneWord = 501;
 
     // Opcode map of this project (shared/cntrlr.v)
-    localparam logic [5:0] ADDI = 6'h08, SLTI = 6'h09, LW = 6'h0a, SW = 6'h0b,
-                           BEQ  = 6'h0c, BNE  = 6'h0d, ORI = 6'h0f, J = 6'h02,
+    localparam logic [5:0] ADDI = 6'h08, SLTI = 6'h0a, LW = 6'h23, SW = 6'h2b,
+                           BEQ  = 6'h04, BNE  = 6'h05, ORI = 6'h0d, J = 6'h02,
                            JAL  = 6'h03;
     localparam logic [5:0] ADD = 6'h20, SUB = 6'h22, SLT = 6'h2a, JR = 6'h08;
 
@@ -85,7 +85,9 @@ module Tb_part1_verification;
     endtask
 
     task automatic jump(input logic [5:0] op, input int target_word);
-        emit({op, target_word[25:0]});
+        int offset;
+        offset = target_word - cursor - 1;
+        emit({op, offset[25:0]});
     endtask
 
     // Store the result register to address 2000 and set the done flag at 2004.

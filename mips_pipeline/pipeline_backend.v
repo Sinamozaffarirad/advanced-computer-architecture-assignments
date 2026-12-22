@@ -8,7 +8,7 @@ module pipeline_backend(
     input [31:0] ex_rs_value,
     input [31:0] ex_rt_value,
     input [31:0] ex_immediate,
-    input [25:0] ex_jump_index,
+    input [25:0] ex_jump_offset,
     input [4:0] ex_shamt,
     input [4:0] ex_rs,
     input [4:0] ex_rt,
@@ -45,7 +45,7 @@ module pipeline_backend(
     wire [4:0] ex_dest = ex_reg_dst[1] ? 5'd31 : (ex_reg_dst[0] ? ex_rd : ex_rt);
     wire ex_taken = ex_branch && (ex_branch_not_equal ? !ex_zero : ex_zero);
     wire [31:0] ex_branch_target = ex_pc_plus4 + (ex_immediate << 2);
-    wire [31:0] ex_jump_target = {ex_pc_plus4[31:28], ex_jump_index, 2'b00};
+    wire [31:0] ex_jump_target = ex_pc_plus4 + {{4{ex_jump_offset[25]}}, ex_jump_offset, 2'b00};
 
     alu ALU(
         .data1(ex_operand_a),
