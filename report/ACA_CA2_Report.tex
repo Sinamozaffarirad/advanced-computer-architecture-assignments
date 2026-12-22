@@ -49,13 +49,13 @@ A load in EX has only calculated its address. If its nonzero destination matches
 A taken branch or jump in EX has priority over a stall. It loads the target PC and clears the valid bits of IF/ID and ID/EX. For example, on reading $-2$, the branch at address 24 skips the addition at 28 and continues at 32.
 
 \subsection*{Array program and simulation results}
-The first eight data words are $[5,-2,8,-4,3,0,-1,6]$. The code compares each element with zero using \texttt{slt} and skips negative values. On the sixth iteration the code adds zero. A strict $x>0$ test would skip this addition. The expected result is $5+8+3+6=22$.
+The first eight data words are $[5,-2,8,-4,3,0,-1,6]$. The code compares each element with zero using \texttt{slt \$t6, \$zero, \$t5} and skips every value that is not strictly positive, so the zero on the sixth iteration is skipped as well. The expected result is $5+8+3+6=22$.
 
 We regenerated the image with \texttt{gen\_mem.cjs}, which runs \texttt{mips-assembler} and remaps opcodes for \texttt{cntrlr.v}. All 15 instructions matched. These are selected lines from \texttt{tb.v} in QuestaSim 2024.1.
 
 {\small
 \begin{verbatim}
-# t=66 STALL  id_inst=01a0702a
+# t=66 STALL  id_inst=000d702a
 # t=86 FWD a=01 b=00 rs=13 rt=0 memres=0 wbdata=5
 # t=96 FWD a=10 b=00 rs=14 rt=0 memres=0 wbdata=0
 # t=196 REDIRECT -> pc=32
@@ -193,8 +193,8 @@ We repeated the program with \texttt{+warm}. Reset still clears all four valid b
 \begin{verbatim}
 # WARM: slt at PC 20 in line 1
 # c=20 FILL pc=16 inst=290d0000
-# c=21 HIT pc=20 inst=01a0702a
-# c=22 STALL pc=24 id_inst=01a0702a
+# c=21 HIT pc=20 inst=000d702a
+# c=22 STALL pc=24 id_inst=000d702a
 # c=23 MISS pc=24
 # c=24 FWD a=01 b=00 rs=13 wbdata=5
 # hits=2 misses=71 drops=11 stalls=1 forwards=1
