@@ -4,7 +4,7 @@ Single-cycle and five-stage pipelined MIPS processors for the University of Tehr
 
 **Team:** Sina Mozaffari Rad and Fazel Fallah
 
-[Assignment specification](ACA_CA1.pdf) · [Final report](report/ACA_CA1_Report.pdf)
+[Assignment specification](ACA_CA1.pdf) · [Final report](report/ACA_CA1_Report.pdf) · [CA2](https://github.com/Sinamozaffarirad/advanced-computer-architecture-assignments/tree/main)
 
 ## Project layout
 
@@ -64,4 +64,8 @@ try {
 }
 ```
 
-The Part 1 testbench completes 44 comparisons. The dot-product checker expects `out1 = 70` and `out2 = 1` for the supplied vectors. Both cores use the project-specific opcode map in `cntrlr.v`. The instruction image is hexadecimal and the data image is binary.
+The Part 1 testbench completes 44 comparisons. The dot-product checker expects `out1 = 70` and `out2 = 1` for the supplied vectors. The instruction image is hexadecimal and the data image is binary.
+
+## Instruction encodings
+
+Both cores use the [Waterloo MIPS encoding reference](https://student.cs.uwaterloo.ca/~isg/res/mips/opcodes) for the instructions it lists. The assignment also requires `lui`, which uses the [MIPS32 opcode `0x0F`](https://pages.hmc.edu/jspjut/class/f2013/e155/docs/MIPS32InstructionSet.pdf#page=150). The extra `j` and `jal` instructions use the signed PC-relative displacement specified by Waterloo.
